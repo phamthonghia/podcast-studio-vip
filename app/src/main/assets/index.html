@@ -4,6 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Podcast Studio VIP</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Satisfy&display=swap" rel="stylesheet" />
   <style>
     :root {
       --bg: #0f172a; --card: #1e293b; --card-2: #0b1220; --border: #334155;
@@ -48,7 +51,7 @@
       width: 100%; background: var(--card-2); color: var(--text);
       border: 1px solid var(--border); border-radius: 9px; padding: 9px 11px; font-size: 0.9rem; font-family: inherit;
     }
-    textarea { min-height: 150px; resize: vertical; line-height: 1.65; }
+    textarea { min-height: 220px; resize: vertical; line-height: 1.65; }
     .meter-wrap {
       background: var(--card-2); border: 1px solid var(--border);
       border-radius: 999px; height: 14px; overflow: hidden; margin: 10px 0 6px 0;
@@ -72,18 +75,19 @@
       background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.45);
       color: #fde68a; border-radius: 999px; padding: 3px 9px; font-size: 0.78rem;
     }
-    .live-prompter-box {
-      margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border);
-    }
+    .live-prompter-box { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border); }
     .live-prompter-head {
       display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
       font-size: 0.84rem; color: #cbd5e1; margin-bottom: 6px;
     }
-    .prompter {
-      background: var(--card-2); border: 1px solid var(--border); border-radius: 10px;
-      padding: 14px; margin-top: 8px; max-height: 220px; overflow-y: auto; white-space: pre-wrap; font-size: 1.15rem; line-height: 1.75;
+    .script-glow-frame {
+      background: radial-gradient(circle at 50% 35%, rgba(250, 204, 21, 0.14), rgba(11, 18, 32, 0.96) 72%);
+      border: 1px solid rgba(250, 204, 21, 0.35); border-radius: 12px; padding: 14px;
+      max-height: 170px; overflow-y: auto; white-space: pre-wrap;
+      font-family: 'Satisfy', 'Segoe Script', cursive; font-size: 1.5rem; line-height: 1.65; color: #fde047;
+      text-shadow: 0 0 10px rgba(250, 204, 21, 0.55), 0 0 22px rgba(234, 179, 8, 0.35);
     }
-    .live-prompter { max-height: 145px; font-size: 1.05rem; margin-top: 6px; }
+    .script-glow-frame.no-glow { text-shadow: none; color: #facc15; }
     .rec-item {
       background: var(--card-2); border: 1px solid var(--border); border-radius: 10px;
       padding: 10px 12px; margin-top: 10px; display: flex; flex-direction: column; gap: 8px;
@@ -123,9 +127,10 @@
           </div>
           <div class="live-prompter-box">
             <div class="live-prompter-head">
-              <span>📜 Nhắc chữ khi thu</span>
-              <div style="display:flex;gap:6px;align-items:center;">
+              <span>✨ Khung nhắc chữ tự cuộn</span>
+              <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
                 <button id="btnAutoScroll" style="padding:5px 10px;font-size:0.8rem;">↕ Tự cuộn: Tắt</button>
+                <button id="btnGlow" class="active" style="padding:5px 10px;font-size:0.8rem;">✦ Phát sáng: Bật</button>
                 <select id="scrollSpeed" style="width:auto;padding:5px 8px;font-size:0.8rem;">
                   <option value="14">Chậm (14px/s)</option>
                   <option value="24" selected>Vừa (24px/s)</option>
@@ -133,7 +138,7 @@
                 </select>
               </div>
             </div>
-            <div id="livePrompter" class="prompter live-prompter"></div>
+            <div id="livePrompter" class="script-glow-frame"></div>
           </div>
           <div class="btn-group">
             <button id="btnWarm" class="active">Giọng ấm: Bật</button>
@@ -192,10 +197,11 @@
       </div>
       <div>
         <div class="card">
-          <h2><span>Kịch bản & Máy nhắc chữ</span><span id="wordInfo" class="sub">0 từ · ~0 giây</span></h2>
-          <textarea id="scriptBox" placeholder="Nhập hoặc dán kịch bản podcast của bạn vào đây...">Chào mừng các bạn đã quay trở lại với góc nhỏ bình yên tối nay...
+          <h2><span>Bảng sửa kịch bản</span><span id="wordInfo" class="sub">0 từ · ~0 giây · Tự lưu</span></h2>
+          <textarea id="scriptBox" placeholder="Nhập hoặc sửa kịch bản podcast tại đây...">Ký ức không tên ✨
 
-Hãy hít một hơi thật sâu, thả lỏng đôi vai, và để những bộn bề ngoài kia tạm dừng lại sau cánh cửa. Trong tập podcast hôm nay, chúng ta sẽ cùng nhau trò chuyện về cách lắng nghe chính mình giữa nhịp sống vội vã.</textarea>
+Chào mừng các bạn đã quay trở lại với góc nhỏ bình yên tối nay...
+Hãy hít một hơi thật sâu, thả lỏng đôi vai, và để những bộn bề ngoài kia tạm dừng lại sau cánh cửa.</textarea>
           <div class="btn-group">
             <button id="btnFontDown">A-</button>
             <button id="btnFontUp">A+</button>
@@ -207,7 +213,6 @@ Hãy hít một hơi thật sâu, thả lỏng đôi vai, và để những bộ
               <option value="1.05">Trôi chảy 1.05x</option>
             </select>
           </div>
-          <div id="prompter" class="prompter"></div>
         </div>
         <div class="card">
           <h2><span>Bản thu đã hoàn thành (Giọng + Nhạc)</span><span id="countText" class="sub">0 bản ghi</span></h2>
@@ -218,18 +223,19 @@ Hãy hít một hơi thật sâu, thả lỏng đôi vai, và để những bộ
     <div class="end-note">🎧 Podcast Studio VIP — Thu gọn nhẹ, giọng ấm rõ, lưu bản thu nhanh chóng.</div>
   </div>
   <script>
+    const STORAGE_KEY = 'podcast_studio_vip_state_v1';
     const $ = id => document.getElementById(id);
     const alertBox = $('alertBox'), micList = $('micList'), meterBar = $('meterBar'),
           levelText = $('levelText'), statusText = $('statusText'), recTimer = $('recTimer'),
           btnMic = $('btnMic'), btnRec = $('btnRec'), btnStop = $('btnStop'), btnMark = $('btnMark'),
-          btnAutoScroll = $('btnAutoScroll'), scrollSpeed = $('scrollSpeed'), livePrompter = $('livePrompter'),
-          btnWarm = $('btnWarm'), btnGate = $('btnGate'), btnGain = $('btnGain'),
+          btnAutoScroll = $('btnAutoScroll'), btnGlow = $('btnGlow'), scrollSpeed = $('scrollSpeed'),
+          livePrompter = $('livePrompter'), btnWarm = $('btnWarm'), btnGate = $('btnGate'), btnGain = $('btnGain'),
           voicePreset = $('voicePreset'), btnClarity = $('btnClarity'), btnDeess = $('btnDeess'),
           btnSpace = $('btnSpace'), btnDuck = $('btnDuck'), btnSat = $('btnSat'),
           sWarm = $('sWarm'), sMid = $('sMid'), sClarity = $('sClarity'), sHigh = $('sHigh'), sSpace = $('sSpace'),
           vWarm = $('vWarm'), vMid = $('vMid'), vClarity = $('vClarity'), vHigh = $('vHigh'), vSpace = $('vSpace'),
-          vBgmVol = $('vBgmVol'), bgmState = $('bgmState'), markerBox = $('markerBox'),
-          scriptBox = $('scriptBox'), prompter = $('prompter'), wordInfo = $('wordInfo'),
+          sBgmVol = $('sBgmVol'), vBgmVol = $('vBgmVol'), bgmState = $('bgmState'), markerBox = $('markerBox'),
+          scriptBox = $('scriptBox'), wordInfo = $('wordInfo'),
           btnFontDown = $('btnFontDown'), btnFontUp = $('btnFontUp'), btnTts = $('btnTts'),
           ttsVoice = $('ttsVoice'), ttsSpeed = $('ttsSpeed'), recList = $('recList'), countText = $('countText');
 
@@ -240,39 +246,82 @@ Hãy hít một hơi thật sâu, thả lỏng đôi vai, và để những bộ
 
     const GAIN_STEPS = [1.0, 0.8, 0.6, 0.4, 0.2], GAIN_LABELS = ['100%', '80%', '60%', '40%', '20%'];
     let gainIdx = 0, warmOn = true, gateOn = true, clarityOn = true, deessOn = true, spaceOn = false,
-        duckOn = true, satOn = true, bgmGainNode = null, bgmSynthStopper = null, bgmPlaying = false,
+        duckOn = true, satOn = true, glowOn = true, bgmGainNode = null, bgmSynthStopper = null, bgmPlaying = false,
         customAudioBuffer = null, customBufferSrc = null, recorder = null, audioChunks = [],
         recording = false, recStartTime = 0, timerIv = null, recCount = 0,
-        promptFontSize = 18, ttsPlaying = false, availableVoices = [],
+        promptFontSize = 24, ttsPlaying = false, availableVoices = [],
         autoScrollOn = false, scrollTimerId = null, scrollCarry = 0;
 
     const showAlert = msg => { alertBox.textContent = msg; alertBox.style.display = 'block'; };
     const hideAlert = () => { alertBox.style.display = 'none'; };
     const formatTime = sec => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
 
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          script: scriptBox.value || '', promptFontSize, scrollSpeed: scrollSpeed.value,
+          glowOn, warmOn, gateOn, clarityOn, deessOn, spaceOn, duckOn, satOn, gainIdx,
+          voicePreset: voicePreset.value, bgmVol: sBgmVol.value,
+          eq: { warm: sWarm.value, mid: sMid.value, clarity: sClarity.value, high: sHigh.value, space: sSpace.value }
+        }));
+      } catch (e) {}
+    }
+
+    function loadState() {
+      try {
+        const st = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+        if (!st) return;
+        if (typeof st.script === 'string') scriptBox.value = st.script;
+        if (typeof st.promptFontSize === 'number') promptFontSize = Math.max(16, Math.min(40, st.promptFontSize));
+        if (st.scrollSpeed) scrollSpeed.value = st.scrollSpeed;
+        if (typeof st.glowOn === 'boolean') glowOn = st.glowOn;
+        if (typeof st.warmOn === 'boolean') warmOn = st.warmOn;
+        if (typeof st.gateOn === 'boolean') gateOn = st.gateOn;
+        if (typeof st.clarityOn === 'boolean') clarityOn = st.clarityOn;
+        if (typeof st.deessOn === 'boolean') deessOn = st.deessOn;
+        if (typeof st.spaceOn === 'boolean') spaceOn = st.spaceOn;
+        if (typeof st.duckOn === 'boolean') duckOn = st.duckOn;
+        if (typeof st.satOn === 'boolean') satOn = st.satOn;
+        if (typeof st.gainIdx === 'number' && GAIN_STEPS[st.gainIdx]) gainIdx = st.gainIdx;
+        if (st.voicePreset) voicePreset.value = st.voicePreset;
+        if (st.bgmVol !== undefined) sBgmVol.value = st.bgmVol;
+        if (st.eq) {
+          ['warm', 'mid', 'clarity', 'high', 'space'].forEach(k => {
+            if (st.eq[k] !== undefined) $(`s${k[0].toUpperCase()}${k.slice(1)}`).value = st.eq[k];
+          });
+        }
+      } catch (e) {}
+    }
+
+    function syncToggleButtons() {
+      btnGlow.textContent = `✦ Phát sáng: ${glowOn ? 'Bật' : 'Tắt'}`;
+      btnGlow.classList.toggle('active', glowOn);
+      livePrompter.classList.toggle('no-glow', !glowOn);
+      livePrompter.style.fontSize = `${promptFontSize}px`;
+      btnWarm.textContent = `Giọng ấm: ${warmOn ? 'Bật' : 'Tắt'}`; btnWarm.classList.toggle('active', warmOn);
+      btnGate.textContent = `Lọc ồn: ${gateOn ? 'Bật' : 'Tắt'}`; btnGate.classList.toggle('active', gateOn);
+      btnGain.textContent = `Âm lượng thu: ${GAIN_LABELS[gainIdx]}`;
+      btnClarity.textContent = `Làm rõ giọng: ${clarityOn ? 'Bật' : 'Tắt'}`; btnClarity.classList.toggle('active', clarityOn);
+      btnDeess.textContent = `Giảm xì (De-ess): ${deessOn ? 'Bật' : 'Tắt'}`; btnDeess.classList.toggle('active', deessOn);
+      btnSpace.textContent = `Không gian phòng: ${spaceOn ? 'Bật' : 'Tắt'}`; btnSpace.classList.toggle('active', spaceOn);
+      btnDuck.textContent = `Tự hạ nhạc khi nói: ${duckOn ? 'Bật' : 'Tắt'}`; btnDuck.classList.toggle('active', duckOn);
+      btnSat.textContent = `Độ dày băng từ: ${satOn ? 'Bật' : 'Tắt'}`; btnSat.classList.toggle('active', satOn);
+    }
+
     function setAutoScroll(enabled) {
       autoScrollOn = !!enabled;
       btnAutoScroll.textContent = `↕ Tự cuộn: ${autoScrollOn ? 'Bật' : 'Tắt'}`;
       btnAutoScroll.classList.toggle('active', autoScrollOn);
-      clearInterval(scrollTimerId);
-      scrollTimerId = null;
-      scrollCarry = 0;
+      clearInterval(scrollTimerId); scrollTimerId = null; scrollCarry = 0;
       if (autoScrollOn) {
         let lastTs = performance.now();
         scrollTimerId = setInterval(() => {
-          const now = performance.now();
-          const dt = Math.min(0.2, (now - lastTs) / 1000);
-          lastTs = now;
-          const speed = parseFloat(scrollSpeed.value) || 24;
-          scrollCarry += speed * dt;
+          const now = performance.now(), dt = Math.min(0.2, (now - lastTs) / 1000); lastTs = now;
+          scrollCarry += (parseFloat(scrollSpeed.value) || 24) * dt;
           const stepPx = Math.floor(scrollCarry);
-          if (stepPx > 0) {
+          if (stepPx > 0 && livePrompter) {
             scrollCarry -= stepPx;
-            [livePrompter, prompter].forEach(box => {
-              if (box && box.scrollTop + box.clientHeight < box.scrollHeight - 2) {
-                box.scrollTop += stepPx;
-              }
-            });
+            if (livePrompter.scrollTop + livePrompter.clientHeight < livePrompter.scrollHeight - 2) livePrompter.scrollTop += stepPx;
           }
         }, 50);
       }
@@ -300,10 +349,8 @@ Hãy hít một hơi thật sâu, thả lỏng đôi vai, và để những bộ
       if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
       if (!destNode) destNode = audioCtx.createMediaStreamDestination();
       if (!bgmGainNode) {
-        bgmGainNode = audioCtx.createGain();
-        updateBgmVolume();
-        bgmGainNode.connect(audioCtx.destination);
-        bgmGainNode.connect(destNode);
+        bgmGainNode = audioCtx.createGain(); updateBgmVolume();
+        bgmGainNode.connect(audioCtx.destination); bgmGainNode.connect(destNode);
       }
       return audioCtx;
     }
@@ -335,18 +382,13 @@ Hãy hít một hơi thật sâu, thả lỏng đôi vai, và để những bộ
       if (preset === 'story_intimate') { sWarm.value = '5.0'; sMid.value = '-2.5'; sClarity.value = '2.0'; sHigh.value = '-3.0'; sSpace.value = '14'; deessOn = true; clarityOn = true; }
       else if (preset === 'clear_host') { sWarm.value = '2.0'; sMid.value = '1.0'; sClarity.value = '3.5'; sHigh.value = '-0.5'; sSpace.value = '8'; deessOn = true; clarityOn = true; }
       else { sWarm.value = '3.5'; sMid.value = '-1.5'; sClarity.value = '2.5'; sHigh.value = '-2.0'; sSpace.value = '12'; deessOn = true; clarityOn = true; }
-      btnClarity.textContent = `Làm rõ giọng: ${clarityOn ? 'Bật' : 'Tắt'}`;
-      btnClarity.classList.toggle('active', clarityOn);
-      btnDeess.textContent = `Giảm xì (De-ess): ${deessOn ? 'Bật' : 'Tắt'}`;
-      btnDeess.classList.toggle('active', deessOn);
-      updateEq();
+      syncToggleButtons(); updateEq(); saveState();
     }
 
     const bgmAudioEl = new Audio(); bgmAudioEl.loop = true; bgmAudioEl.crossOrigin = 'anonymous';
     let bgmMediaSource = null;
-    const btnBgmToggle = $('btnBgmToggle'), bgmPreset = $('bgmPreset'), bgmFile = $('bgmFile'), sBgmVol = $('sBgmVol');
-
-    function getBaseBgmVol() { return (parseInt(sBgmVol.value, 10) || 0) / 100; }
+    const btnBgmToggle = $('btnBgmToggle'), bgmPreset = $('bgmPreset'), bgmFile = $('bgmFile');
+    const getBaseBgmVol = () => (parseInt(sBgmVol.value, 10) || 0) / 100;
 
     function updateBgmVolume(overrideVol = null) {
       const baseVol = getBaseBgmVol();
@@ -357,10 +399,7 @@ Hãy hít một hơi thật sâu, thả lỏng đôi vai, và để những bộ
     }
 
     function stopCustomBufferBgm() {
-      if (customBufferSrc) {
-        try { customBufferSrc.stop(); customBufferSrc.disconnect(); } catch (e) {}
-        customBufferSrc = null;
-      }
+      if (customBufferSrc) { try { customBufferSrc.stop(); } catch (e) {} try { customBufferSrc.disconnect(); } catch (e) {} customBufferSrc = null; }
     }
 
     function startCustomBufferBgm() {
@@ -544,10 +583,10 @@ Hãy hít một hơi thật sâu, thả lỏng đôi vai, và để những bộ
 
     function updateScriptMetrics() {
       const txt = scriptBox.value || '';
-      prompter.textContent = txt;
       livePrompter.textContent = txt;
       const words = txt.trim() ? txt.trim().split(/\s+/).length : 0;
-      wordInfo.textContent = `${words} từ · ~${Math.round((words / 130) * 60)} giây`;
+      wordInfo.textContent = `${words} từ · ~${Math.round((words / 130) * 60)} giây · Tự lưu`;
+      saveState();
     }
 
     function loadTtsVoices() {
@@ -578,17 +617,18 @@ Hãy hít một hơi thật sâu, thả lỏng đôi vai, và để những bộ
     btnMic.addEventListener('click', enableMic); btnRec.addEventListener('click', startRecording);
     btnStop.addEventListener('click', stopRecording); btnMark.addEventListener('click', addMarker);
     btnAutoScroll.addEventListener('click', () => setAutoScroll(!autoScrollOn));
-    scrollSpeed.addEventListener('change', () => { if (autoScrollOn) setAutoScroll(true); });
-    btnWarm.addEventListener('click', () => { warmOn = !warmOn; btnWarm.textContent = `Giọng ấm: ${warmOn ? 'Bật' : 'Tắt'}`; btnWarm.classList.toggle('active', warmOn); updateEq(); });
-    btnGate.addEventListener('click', () => { gateOn = !gateOn; btnGate.textContent = `Lọc ồn: ${gateOn ? 'Bật' : 'Tắt'}`; btnGate.classList.toggle('active', gateOn); });
-    btnGain.addEventListener('click', () => { gainIdx = (gainIdx + 1) % GAIN_STEPS.length; btnGain.textContent = `Âm lượng thu: ${GAIN_LABELS[gainIdx]}`; if (gainNode && audioCtx) gainNode.gain.setTargetAtTime(GAIN_STEPS[gainIdx], audioCtx.currentTime, 0.02); });
+    btnGlow.addEventListener('click', () => { glowOn = !glowOn; syncToggleButtons(); saveState(); });
+    scrollSpeed.addEventListener('change', () => { if (autoScrollOn) setAutoScroll(true); saveState(); });
+    btnWarm.addEventListener('click', () => { warmOn = !warmOn; syncToggleButtons(); updateEq(); saveState(); });
+    btnGate.addEventListener('click', () => { gateOn = !gateOn; syncToggleButtons(); saveState(); });
+    btnGain.addEventListener('click', () => { gainIdx = (gainIdx + 1) % GAIN_STEPS.length; syncToggleButtons(); if (gainNode && audioCtx) gainNode.gain.setTargetAtTime(GAIN_STEPS[gainIdx], audioCtx.currentTime, 0.02); saveState(); });
     voicePreset.addEventListener('change', () => applyVoicePreset(voicePreset.value));
-    btnClarity.addEventListener('click', () => { clarityOn = !clarityOn; btnClarity.textContent = `Làm rõ giọng: ${clarityOn ? 'Bật' : 'Tắt'}`; btnClarity.classList.toggle('active', clarityOn); updateEq(); });
-    btnDeess.addEventListener('click', () => { deessOn = !deessOn; btnDeess.textContent = `Giảm xì (De-ess): ${deessOn ? 'Bật' : 'Tắt'}`; btnDeess.classList.toggle('active', deessOn); updateEq(); });
-    btnSpace.addEventListener('click', () => { spaceOn = !spaceOn; btnSpace.textContent = `Không gian phòng: ${spaceOn ? 'Bật' : 'Tắt'}`; btnSpace.classList.toggle('active', spaceOn); updateEq(); });
-    btnDuck.addEventListener('click', () => { duckOn = !duckOn; btnDuck.textContent = `Tự hạ nhạc khi nói: ${duckOn ? 'Bật' : 'Tắt'}`; btnDuck.classList.toggle('active', duckOn); updateBgmVolume(); });
-    btnSat.addEventListener('click', () => { satOn = !satOn; btnSat.textContent = `Độ dày băng từ: ${satOn ? 'Bật' : 'Tắt'}`; btnSat.classList.toggle('active', satOn); updateEq(); });
-    [sWarm, sMid, sClarity, sHigh, sSpace].forEach(el => el.addEventListener('input', updateEq));
+    btnClarity.addEventListener('click', () => { clarityOn = !clarityOn; syncToggleButtons(); updateEq(); saveState(); });
+    btnDeess.addEventListener('click', () => { deessOn = !deessOn; syncToggleButtons(); updateEq(); saveState(); });
+    btnSpace.addEventListener('click', () => { spaceOn = !spaceOn; syncToggleButtons(); updateEq(); saveState(); });
+    btnDuck.addEventListener('click', () => { duckOn = !duckOn; syncToggleButtons(); updateBgmVolume(); saveState(); });
+    btnSat.addEventListener('click', () => { satOn = !satOn; syncToggleButtons(); updateEq(); saveState(); });
+    [sWarm, sMid, sClarity, sHigh, sSpace].forEach(el => el.addEventListener('input', () => { updateEq(); saveState(); }));
     $('btnEqReset').addEventListener('click', () => applyVoicePreset(voicePreset.value));
     btnBgmToggle.addEventListener('click', toggleBgm);
     bgmPreset.addEventListener('change', () => { if (bgmPlaying) { if (bgmPreset.value === 'none') { stopSynthBgm(); setBgmUi(false); } else startSynthBgm(bgmPreset.value); } });
@@ -615,14 +655,13 @@ Hãy hít một hơi thật sâu, thả lỏng đôi vai, và để những bộ
       reader.onerror = () => showAlert('Không đọc được file nhạc đã chọn.');
       reader.readAsArrayBuffer(f);
     });
-    sBgmVol.addEventListener('input', () => updateBgmVolume());
+    sBgmVol.addEventListener('input', () => { updateBgmVolume(); saveState(); });
     scriptBox.addEventListener('input', updateScriptMetrics);
-    btnFontDown.addEventListener('click', () => { promptFontSize = Math.max(14, promptFontSize - 2); prompter.style.fontSize = `${promptFontSize}px`; });
-    btnFontUp.addEventListener('click', () => { promptFontSize = Math.min(34, promptFontSize + 2); prompter.style.fontSize = `${promptFontSize}px`; });
+    btnFontDown.addEventListener('click', () => { promptFontSize = Math.max(16, promptFontSize - 2); livePrompter.style.fontSize = `${promptFontSize}px`; saveState(); });
+    btnFontUp.addEventListener('click', () => { promptFontSize = Math.min(40, promptFontSize + 2); livePrompter.style.fontSize = `${promptFontSize}px`; saveState(); });
     btnTts.addEventListener('click', toggleTts);
 
-    prompter.style.fontSize = `${promptFontSize}px`;
-    updateScriptMetrics(); updateEq(); updateBgmVolume(); loadTtsVoices();
+    loadState(); syncToggleButtons(); updateScriptMetrics(); updateEq(); updateBgmVolume(); loadTtsVoices();
     if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = loadTtsVoices;
     refreshMicDevices();
   </script>
