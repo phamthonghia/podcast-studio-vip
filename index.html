@@ -261,7 +261,7 @@ Hãy hít một hơi thật sâu, thả lỏng đôi vai, và để những bộ
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
           script: scriptBox.value || '', promptFontSize, scrollSpeed: scrollSpeed.value,
-          glowOn, warmOn, gateOn, clarityOn, deessOn, spaceOn, duckOn, satOn, gainIdx,
+          glowOn, smartNrOn, warmOn, gateOn, clarityOn, deessOn, spaceOn, duckOn, satOn, gainIdx,
           voicePreset: voicePreset.value, bgmVol: sBgmVol.value,
           eq: { warm: sWarm.value, mid: sMid.value, clarity: sClarity.value, high: sHigh.value, space: sSpace.value }
         }));
@@ -276,6 +276,7 @@ Hãy hít một hơi thật sâu, thả lỏng đôi vai, và để những bộ
         if (typeof st.promptFontSize === 'number') promptFontSize = Math.max(16, Math.min(40, st.promptFontSize));
         if (st.scrollSpeed) scrollSpeed.value = st.scrollSpeed;
         if (typeof st.glowOn === 'boolean') glowOn = st.glowOn;
+        if (typeof st.smartNrOn === 'boolean') smartNrOn = st.smartNrOn;
         if (typeof st.warmOn === 'boolean') warmOn = st.warmOn;
         if (typeof st.gateOn === 'boolean') gateOn = st.gateOn;
         if (typeof st.clarityOn === 'boolean') clarityOn = st.clarityOn;
@@ -485,11 +486,12 @@ Hãy hít một hơi thật sâu, thả lỏng đôi vai, và để những bộ
         analyser.getByteTimeDomainData(data);
         let peak = 0;
         for (let i = 0; i < data.length; i++) { const v = Math.abs((data[i] - 128) / 128); if (v > peak) peak = v; }
-        const threshold = smartNrOn ? 0.038 : 0.025;
+        const useSmartNr = Boolean(gateOn && smartNrOn);
+        const threshold = useSmartNr ? 0.038 : 0.025;
         const gated = gateOn && peak < threshold ? 0 : peak;
         if (gainNode && audioCtx) {
           const baseGain = GAIN_STEPS[gainIdx] || 1;
-          const targetGain = (gateOn && smartNrOn && peak < threshold) ? baseGain * 0.15 : baseGain;
+          const targetGain = (useSmartNr && peak < threshold) ? baseGain * 0.15 : baseGain;
           gainNode.gain.setTargetAtTime(targetGain, audioCtx.currentTime, 0.05);
         }
         const pct = Math.min(100, Math.round(gated * 150));
