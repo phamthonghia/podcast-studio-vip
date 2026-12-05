@@ -263,7 +263,7 @@ Hãy hít một hơi thật sâu, thả lỏng đôi vai, và để những bộ
     }
 
     const bgmAudioEl = new Audio(); bgmAudioEl.loop = true; bgmAudioEl.crossOrigin = 'anonymous';
-    let bgmMediaSource = null;
+    let bgmMediaSource = null, customAudioBuffer = null, customBufferSrc = null;
     const btnBgmToggle = $('btnBgmToggle'), bgmPreset = $('bgmPreset'), bgmFile = $('bgmFile'), sBgmVol = $('sBgmVol');
 
     function updateBgmVolume() {
@@ -273,9 +273,33 @@ Hãy hít một hơi thật sâu, thả lỏng đôi vai, và để những bộ
       bgmAudioEl.volume = vol;
     }
 
+    function stopCustomBufferBgm() {
+      if (customBufferSrc) {
+        try { customBufferSrc.stop(); } catch (e) {}
+        try { customBufferSrc.disconnect(); } catch (e) {}
+        customBufferSrc = null;
+      }
+    }
+
+    function startCustomBufferBgm() {
+      const ctx = ensureAudioContext();
+      if (!ctx || !bgmGainNode || !customAudioBuffer) return false;
+      stopSynthBgm();
+      stopCustomBufferBgm();
+      bgmAudioEl.pause();
+      const src = ctx.createBufferSource();
+      src.buffer = customAudioBuffer;
+      src.loop = true;
+      src.connect(bgmGainNode);
+      src.start();
+      customBufferSrc = src;
+      return true;
+    }
+
     function stopSynthBgm() {
       if (typeof bgmSynthStopper === 'function') { try { bgmSynthStopper(); } catch (e) {} }
       bgmSynthStopper = null;
+      stopCustomBufferBgm();
     }
 
     function startSynthBgm(mode) {
@@ -319,10 +343,16 @@ Hãy hít một hơi thật sâu, thả lỏng đôi vai, và để những bộ
     function toggleBgm() {
       const ctx = ensureAudioContext(); if (!ctx) return;
       if (bgmPlaying) { bgmAudioEl.pause(); stopSynthBgm(); setBgmUi(false); return; }
-      if (bgmPreset.value === 'custom' && bgmAudioEl.src) {
-        if (!bgmMediaSource) { bgmMediaSource = ctx.createMediaElementSource(bgmAudioEl); bgmMediaSource.connect(bgmGainNode); }
-        bgmAudioEl.play().then(() => setBgmUi(true)).catch(err => showAlert('Lỗi phát nhạc từ máy: ' + err.message));
-        return;
+      if (bgmPreset.value === 'custom') {
+        if (customAudioBuffer) {
+          if (startCustomBufferBgm()) setBgmUi(true);
+          return;
+        }
+        if (bgmAudioEl.src) {
+          if (!bgmMediaSource) { bgmMediaSource = ctx.createMediaElementSource(bgmAudioEl); bgmMediaSource.connect(bgmGainNode); }
+          bgmAudioEl.play().then(() => setBgmUi(true)).catch(err => showAlert('Lỗi phát nhạc từ máy: ' + err.message));
+          return;
+        }
       }
       const mode = bgmPreset.value === 'none' ? 'warm_pad' : bgmPreset.value;
       if (bgmPreset.value === 'none') bgmPreset.value = 'warm_pad';
@@ -463,13 +493,28 @@ Hãy hít một hơi thật sâu, thả lỏng đôi vai, và để những bộ
     bgmPreset.addEventListener('change', () => { if (bgmPlaying) { if (bgmPreset.value === 'none') { stopSynthBgm(); setBgmUi(false); } else startSynthBgm(bgmPreset.value); } });
     bgmFile.addEventListener('change', e => {
       const f = e.target.files && e.target.files[0]; if (!f) return;
-      stopSynthBgm(); bgmAudioEl.src = URL.createObjectURL(f);
+      hideAlert();
+      stopSynthBgm();
       const opt = Array.from(bgmPreset.options).find(o => o.value === 'custom');
       if (opt) { opt.disabled = false; opt.textContent = `Nhạc máy: ${f.name}`; }
       bgmPreset.value = 'custom';
       const ctx = ensureAudioContext();
-      if (ctx && !bgmMediaSource) { bgmMediaSource = ctx.createMediaElementSource(bgmAudioEl); bgmMediaSource.connect(bgmGainNode); }
-      bgmAudioEl.play().then(() => setBgmUi(true)).catch(err => showAlert('Lỗi phát file nhạc: ' + err.message));
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const arr = ev.target && ev.target.result;
+        if (ctx && arr) {
+          ctx.decodeAudioData(arr.slice(0)).then(buf => {
+            customAudioBuffer = buf;
+            if (startCustomBufferBgm()) setBgmUi(true);
+          }).catch(() => {
+            bgmAudioEl.src = URL.createObjectURL(f);
+            if (!bgmMediaSource) { bgmMediaSource = ctx.createMediaElementSource(bgmAudioEl); bgmMediaSource.connect(bgmGainNode); }
+            bgmAudioEl.play().then(() => setBgmUi(true)).catch(err => showAlert('Lỗi phát file nhạc: ' + err.message));
+          });
+        }
+      };
+      reader.onerror = () => showAlert('Không đọc được file nhạc đã chọn.');
+      reader.readAsArrayBuffer(f);
     });
     sBgmVol.addEventListener('input', updateBgmVolume);
     scriptBox.addEventListener('input', updateScriptMetrics);
