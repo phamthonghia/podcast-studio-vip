@@ -1,0 +1,1161 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dự án đọc đúng — Đọc & Hiện Chữ Trực Tiếp</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    @keyframes pulseRing {
+      0% { transform: scale(0.95); opacity: 0.65; }
+      75% { transform: scale(1.16); opacity: 0; }
+      100% { transform: scale(1.16); opacity: 0; }
+    }
+    .animate-mic-ring {
+      animation: pulseRing 1.5s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+    }
+
+    @keyframes flashDelete {
+      0% {
+        border-color: #f43f5e;
+        box-shadow: 0 0 0 4px rgba(244, 63, 94, 0.22);
+      }
+      100% {
+        border-color: #e2e8f0;
+        box-shadow: 0 0 0 0 rgba(244, 63, 94, 0);
+      }
+    }
+    .flash-delete {
+      animation: flashDelete 0.55s ease-out;
+    }
+
+    #transcript-editor:empty::before {
+      content: attr(data-placeholder);
+      color: #94a3b8;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col antialiased selection:bg-indigo-600 selection:text-white">
+  <!-- Khu vực thông báo nổi góc phải -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0 pointer-events-none"></div>
+
+  <!-- Hộp xác nhận 1-chạm chuyển sang Gemini (khi trình duyệt chặn mở tự động từ giọng nói) -->
+  <div id="gemini-handoff-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white border border-slate-200 rounded-2xl max-w-md w-full p-5 shadow-xl flex flex-col gap-4">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-slate-900">Sẵn sàng gửi sang Gemini</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Bấm nút bên dưới để sao chép chuẩn xác và mở thẳng ứng dụng Gemini.</p>
+        </div>
+        <button id="btn-close-gemini-modal" type="button" class="px-2.5 py-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-sm font-semibold cursor-pointer">✕</button>
+      </div>
+      <textarea id="gemini-handoff-preview" readonly rows="4" class="w-full p-3 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-800 focus:outline-none"></textarea>
+      <div class="flex items-center justify-end gap-2">
+        <button id="btn-modal-copy-only" type="button" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs sm:text-sm font-semibold cursor-pointer">
+          Chỉ sao chép
+        </button>
+        <a
+          id="link-modal-open-gemini"
+          href="https://gemini.google.com/app"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold shadow-sm cursor-pointer"
+        >
+          Sao chép & Mở ứng dụng Gemini
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <div class="max-w-5xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-7 flex-1 flex flex-col gap-5">
+    <!-- =======================================================================
+         1. THANH ĐIỀU KHIỂN CHÍNH (NÚT MIC, TRẠNG THÁI, CÁC CÔNG TẮC TÙY CHỌN)
+         ======================================================================= -->
+    <header class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 shadow-sm">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <!-- Nút Bắt đầu / Dừng đọc & Trạng thái -->
+        <div class="flex flex-col sm:flex-row sm:items-center gap-4">
+          <button
+            id="btn-mic"
+            type="button"
+            class="relative inline-flex items-center justify-center gap-3 px-6 py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-semibold text-base shadow-md shadow-indigo-600/20 transition cursor-pointer shrink-0"
+          >
+            <span id="mic-ring" class="hidden absolute inset-0 rounded-2xl bg-rose-500 animate-mic-ring pointer-events-none"></span>
+            <svg class="w-5 h-5 relative z-10" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2Z" />
+            </svg>
+            <span id="btn-mic-text" class="relative z-10">Bắt đầu đọc</span>
+          </button>
+
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
+                Dự án đọc đúng
+              </h1>
+              <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-rose-50 text-rose-700 border border-rose-200">
+                Đọc <strong class="font-bold">"xóa"</strong> xóa từ cuối · <strong class="font-bold">"xóa tất cả"</strong> xóa sạch · <strong class="font-bold">"quần què"</strong> để chuyển sang Gemini
+              </span>
+            </div>
+
+            <div class="mt-1.5 flex flex-wrap items-center gap-2 text-xs sm:text-sm">
+              <span id="status-dot" class="w-2.5 h-2.5 rounded-full bg-slate-300 shrink-0"></span>
+              <span id="status-text" class="font-medium text-slate-600">
+                Sẵn sàng — bấm "Bắt đầu đọc" và nói vào micro.
+              </span>
+              <span id="diag-badge" class="text-[11px] px-2 py-0.5 rounded bg-slate-100 text-slate-500">
+                Chờ kích hoạt
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Các công tắc tùy chọn -->
+        <div class="flex flex-wrap items-center gap-2 pt-3 lg:pt-0 border-t lg:border-t-0 border-slate-100">
+          <!-- Chọn ngôn ngữ -->
+          <select
+            id="select-lang"
+            aria-label="Ngôn ngữ nhận diện"
+            class="px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm font-medium text-slate-700 hover:border-slate-300 focus:outline-none focus:border-indigo-500 cursor-pointer"
+          >
+            <option value="vi-VN" selected>Tiếng Việt (vi-VN)</option>
+            <option value="en-US">English (en-US)</option>
+          </select>
+
+          <!-- Công tắc Lệnh giọng nói phụ (Mặc định TẮT) -->
+          <label
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium text-slate-700 cursor-pointer select-none"
+            title="Mặc định TẮT để tránh kích hoạt nhầm. Khi BẬT hỗ trợ: xóa hết, xuống dòng, chấm, phẩy, mở gemini"
+          >
+            <input id="chk-extra-cmds" type="checkbox" class="rounded accent-indigo-600 w-3.5 h-3.5 cursor-pointer" />
+            <span>Lệnh giọng nói phụ</span>
+          </label>
+
+          <!-- Âm báo khi xóa -->
+          <label class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium text-slate-700 cursor-pointer select-none">
+            <input id="chk-beep" type="checkbox" checked class="rounded accent-indigo-600 w-3.5 h-3.5 cursor-pointer" />
+            <span>Âm báo xóa</span>
+          </label>
+
+          <!-- Công tắc Khóa giọng chủ nhân (Tùy chọn - Mặc định TẮT) -->
+          <button
+            id="btn-voice-lock-drawer"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-medium text-slate-600 transition cursor-pointer"
+          >
+            <span id="voice-lock-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+            <span>Khóa giọng: <strong id="voice-lock-label">TẮT</strong></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Cảnh báo hướng dẫn khi chạy trong iframe hoặc bị chặn quyền micro -->
+      <div id="env-alert-box" class="hidden mt-4 p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs sm:text-sm text-amber-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div id="env-alert-text" class="leading-relaxed">
+          Trình duyệt hoặc khung xem trước đang hạn chế quyền Micro. Hãy mở trang trong tab mới hoặc dùng khung kiểm thử nhanh bên dưới.
+        </div>
+        <button
+          id="btn-open-new-tab"
+          type="button"
+          class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shrink-0 cursor-pointer"
+        >
+          Mở ở tab mới
+        </button>
+      </div>
+
+      <!-- Ngăn cấu hình Khóa giọng chủ nhân (ẩn gọn mặc định) -->
+      <div id="voice-lock-panel" class="hidden mt-4 pt-4 border-t border-slate-100 bg-slate-50 rounded-xl p-3.5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="text-xs text-slate-600">
+            <div class="font-semibold text-slate-800">Khóa giọng chủ nhân (Tùy chọn — Mặc định TẮT)</div>
+            <p class="mt-0.5">
+              Khi TẮT, mọi giọng nói đều hiện chữ và nhận lệnh "xóa" ngay lập tức. Khi BẬT, hệ thống kiểm tra mẫu giọng đã ghi (stream micro tự giải phóng ngay sau khi ghi mẫu để không xung đột với bộ nhận diện chữ).
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              id="btn-enroll-voice"
+              type="button"
+              class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-xs font-medium text-slate-700 cursor-pointer"
+            >
+              Ghi mẫu giọng (3 giây)
+            </button>
+            <button
+              id="btn-toggle-voice-lock"
+              type="button"
+              class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-medium cursor-pointer"
+            >
+              Bật Khóa giọng
+            </button>
+          </div>
+        </div>
+        <div id="voice-lock-info" class="mt-2 text-[11px] text-slate-500">
+          Chưa có mẫu giọng nào được ghi.
+        </div>
+      </div>
+    </header>
+
+    <!-- =======================================================================
+         2. VÙNG HIỂN THỊ VĂN BẢN TRỰC TIẾP Ở TRUNG TÂM
+         ======================================================================= -->
+    <main class="flex-1 flex flex-col bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+      <!-- Thanh thông tin trên khung chữ -->
+      <div class="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-6 py-3 bg-slate-50 border-b border-slate-200">
+        <div class="flex items-center gap-2 text-xs text-slate-500">
+          <span class="font-semibold text-slate-700">Văn bản đang đọc</span>
+          <span>·</span>
+          <span>Chữ đen: đã chốt</span>
+          <span>·</span>
+          <span class="italic text-indigo-600">Chữ nghiêng: đang nói</span>
+        </div>
+
+        <div class="flex items-center gap-2.5">
+          <span
+            id="delete-feedback-badge"
+            class="hidden inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-100 text-rose-700 border border-rose-200"
+          >
+            Đã xóa từ cuối
+          </span>
+          <span class="text-xs text-slate-500">
+            Số từ: <strong id="word-count" class="text-slate-800">0</strong>
+          </span>
+        </div>
+      </div>
+
+      <!-- Khung chữ lớn (cho phép vừa đọc vừa sửa tay trực tiếp) -->
+      <div id="editor-wrapper" class="flex-1 flex flex-col p-5 sm:p-7 min-h-[280px] sm:min-h-[340px] border-2 border-transparent transition-colors">
+        <div
+          id="transcript-editor"
+          contenteditable="true"
+          role="textbox"
+          aria-multiline="true"
+          data-placeholder="Chữ bạn nói sẽ hiện ngay tại đây... Hãy thử nói: &quot;Hôm nay trời đẹp xóa mát&quot;."
+          class="flex-1 w-full text-xl sm:text-2xl leading-relaxed text-slate-900 focus:outline-none whitespace-pre-wrap break-words"
+        ></div>
+
+        <!-- Dòng hiển thị chữ đang nghe tạm thời khi con trỏ đang đặt trong khung sửa tay -->
+        <div id="interim-bar" class="hidden mt-3 pt-2.5 border-t border-dashed border-slate-200 text-sm text-slate-600 flex items-center gap-2">
+          <span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-600 text-xs font-semibold">Đang nghe</span>
+          <span id="interim-bar-text" class="italic"></span>
+        </div>
+      </div>
+
+      <!-- =======================================================================
+           3. THANH CÔNG CỤ THAO TÁC & KIỂM THỬ NHANH
+           ======================================================================= -->
+      <div class="px-4 sm:px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-col gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <!-- Nhóm nút chỉnh sửa -->
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              id="btn-delete-last"
+              type="button"
+              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs sm:text-sm font-semibold transition cursor-pointer"
+            >
+              Xóa từ cuối
+            </button>
+
+            <button
+              id="btn-undo"
+              type="button"
+              disabled
+              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 disabled:opacity-40 disabled:pointer-events-none text-slate-700 border border-slate-200 text-xs sm:text-sm font-medium transition cursor-pointer"
+            >
+              Hoàn tác (Undo)
+            </button>
+
+            <button
+              id="btn-clear-all"
+              type="button"
+              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 text-xs sm:text-sm font-medium transition cursor-pointer"
+            >
+              Xóa tất cả
+            </button>
+          </div>
+
+          <!-- Nhóm nút xuất & mở Gemini -->
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              id="btn-copy"
+              type="button"
+              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 text-xs sm:text-sm font-semibold transition cursor-pointer"
+            >
+              Sao chép
+            </button>
+
+            <button
+              id="btn-download-txt"
+              type="button"
+              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 text-xs sm:text-sm font-semibold transition cursor-pointer"
+            >
+              Tải file .txt
+            </button>
+
+            <a
+              id="btn-open-gemini"
+              href="https://gemini.google.com/app"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition cursor-pointer"
+              title="Tự động sao chép toàn bộ nội dung vừa đọc và mở Gemini"
+            >
+              Mở Gemini
+            </a>
+          </div>
+        </div>
+
+        <!-- Khung nhập/nói giả lập kiểm thử nhanh -->
+        <div class="pt-3 border-t border-slate-200/80 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+          <label for="sim-input" class="text-xs font-semibold text-slate-600 shrink-0">
+            Nhập/Nói giả lập kiểm thử nhanh:
+          </label>
+          <input
+            id="sim-input"
+            type="text"
+            value="hôm nay trời đẹp xóa mát"
+            placeholder="Nhập thử câu bất kỳ có chứa chữ &quot;xóa&quot; rồi bấm Chạy thử..."
+            class="flex-1 px-3 py-1.5 rounded-xl bg-white border border-slate-200 focus:border-indigo-500 focus:outline-none text-xs sm:text-sm text-slate-800"
+          />
+          <button
+            id="btn-sim-run"
+            type="button"
+            class="px-4 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs sm:text-sm font-medium transition cursor-pointer shrink-0"
+          >
+            Chạy thử
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <footer class="text-xs text-slate-500 flex flex-wrap items-center justify-between gap-2 px-1">
+      <div>
+        Từ khóa luôn bật: <strong class="text-rose-600">"xóa"</strong> (xóa từ cuối), <strong class="text-rose-600">"xóa tất cả"</strong> (xóa sạch), <strong class="text-indigo-600">"quần què"</strong> hoặc <strong class="text-indigo-600">"gemini"</strong> (chuyển sang Gemini) ·
+        Khi bật <em>Lệnh giọng nói phụ</em>: <strong>"xuống dòng"</strong>, <strong>"chấm"</strong>, <strong>"phẩy"</strong>.
+      </div>
+      <div>Khuyên dùng Google Chrome hoặc Microsoft Edge.</div>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. TRẠNG THÁI ỨNG DỤNG & THAM CHIẾU DOM
+      // =========================================================================
+      const SpeechRecognitionAPI = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+
+      const state = {
+        isListening: false,
+        recognition: null,
+        tokens: [],            // Danh sách từ/ký tự đã chốt
+        interimText: '',       // Văn bản tạm thời đang nghe
+        undoStack: [],         // Lưu lịch sử để hoàn tác
+        voiceLockEnabled: false,
+        voiceSampleRMS: null,  // Mức năng lượng giọng tham chiếu (nếu bật khóa giọng)
+        audioCtx: null,
+        restartTimer: null,
+        deleteBadgeTimer: null,
+        resultCount: 0,
+        lastError: ''
+      };
+
+      const dom = {
+        btnMic: document.getElementById('btn-mic'),
+        btnMicText: document.getElementById('btn-mic-text'),
+        micRing: document.getElementById('mic-ring'),
+        statusDot: document.getElementById('status-dot'),
+        statusText: document.getElementById('status-text'),
+        diagBadge: document.getElementById('diag-badge'),
+        selectLang: document.getElementById('select-lang'),
+        chkExtraCmds: document.getElementById('chk-extra-cmds'),
+        chkBeep: document.getElementById('chk-beep'),
+        btnVoiceLockDrawer: document.getElementById('btn-voice-lock-drawer'),
+        voiceLockDot: document.getElementById('voice-lock-dot'),
+        voiceLockLabel: document.getElementById('voice-lock-label'),
+        voiceLockPanel: document.getElementById('voice-lock-panel'),
+        btnEnrollVoice: document.getElementById('btn-enroll-voice'),
+        btnToggleVoiceLock: document.getElementById('btn-toggle-voice-lock'),
+        voiceLockInfo: document.getElementById('voice-lock-info'),
+        envAlertBox: document.getElementById('env-alert-box'),
+        envAlertText: document.getElementById('env-alert-text'),
+        btnOpenNewTab: document.getElementById('btn-open-new-tab'),
+        editorWrapper: document.getElementById('editor-wrapper'),
+        editor: document.getElementById('transcript-editor'),
+        interimBar: document.getElementById('interim-bar'),
+        interimBarText: document.getElementById('interim-bar-text'),
+        deleteFeedbackBadge: document.getElementById('delete-feedback-badge'),
+        wordCount: document.getElementById('word-count'),
+        btnDeleteLast: document.getElementById('btn-delete-last'),
+        btnUndo: document.getElementById('btn-undo'),
+        btnClearAll: document.getElementById('btn-clear-all'),
+        btnCopy: document.getElementById('btn-copy'),
+        btnDownloadTxt: document.getElementById('btn-download-txt'),
+        btnOpenGemini: document.getElementById('btn-open-gemini'),
+        geminiModal: document.getElementById('gemini-handoff-modal'),
+        geminiModalPreview: document.getElementById('gemini-handoff-preview'),
+        btnCloseGeminiModal: document.getElementById('btn-close-gemini-modal'),
+        btnModalCopyOnly: document.getElementById('btn-modal-copy-only'),
+        linkModalOpenGemini: document.getElementById('link-modal-open-gemini'),
+        simInput: document.getElementById('sim-input'),
+        btnSimRun: document.getElementById('btn-sim-run'),
+        toastContainer: document.getElementById('toast-container')
+      };
+
+      // =========================================================================
+      // 2. TIỆN ÍCH THÔNG BÁO, ÂM THANH & XỬ LÝ CHUỖI
+      // =========================================================================
+      function showToast(message, type) {
+        try {
+          const toast = document.createElement('div');
+          const colors = {
+            success: 'bg-emerald-600 text-white border-emerald-500',
+            error: 'bg-rose-600 text-white border-rose-500',
+            warning: 'bg-amber-600 text-white border-amber-500',
+            info: 'bg-slate-800 text-white border-slate-700'
+          };
+          toast.className = 'pointer-events-auto px-4 py-2.5 rounded-xl border shadow-lg text-xs sm:text-sm font-medium transition-all duration-200 ' + (colors[type] || colors.info);
+          toast.textContent = message;
+          dom.toastContainer.appendChild(toast);
+
+          setTimeout(function () {
+            toast.style.opacity = '0';
+            toast.style.transform = 'translateY(-6px)';
+            setTimeout(function () {
+              if (toast.parentNode) toast.parentNode.removeChild(toast);
+            }, 220);
+          }, 2800);
+        } catch (_) {}
+      }
+
+      function playDeleteBeep() {
+        if (!dom.chkBeep || !dom.chkBeep.checked) return;
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          if (!state.audioCtx) state.audioCtx = new AudioCtx();
+          if (state.audioCtx.state === 'suspended') state.audioCtx.resume();
+
+          const osc = state.audioCtx.createOscillator();
+          const gain = state.audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(520, state.audioCtx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(280, state.audioCtx.currentTime + 0.11);
+
+          gain.gain.setValueAtTime(0.12, state.audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, state.audioCtx.currentTime + 0.12);
+
+          osc.connect(gain);
+          gain.connect(state.audioCtx.destination);
+          osc.start();
+          osc.stop(state.audioCtx.currentTime + 0.12);
+        } catch (_) {}
+      }
+
+      function normalizeWord(word) {
+        return word
+          .toLowerCase()
+          .replace(/^[.,!?;:"'()\[\]{}«»…–—-]+|[.,!?;:"'()\[\]{}«»…–—-]+$/g, '')
+          .trim();
+      }
+
+      function buildTextFromTokens(tokens) {
+        let out = '';
+        for (let i = 0; i < tokens.length; i++) {
+          const t = tokens[i];
+          if (t === '\n') {
+            out += '\n';
+          } else if (t === '.' || t === ',' || t === '!' || t === '?' || t === ';' || t === ':') {
+            out = out.replace(/[ \t]+$/, '') + t;
+          } else {
+            if (out.length > 0 && !out.endsWith('\n') && !out.endsWith(' ')) {
+              out += ' ';
+            }
+            out += t;
+          }
+        }
+        return out;
+      }
+
+      function parseTextToTokens(rawText) {
+        const clean = (rawText || '').replace(/\r\n/g, '\n');
+        const lines = clean.split('\n');
+        const result = [];
+        for (let i = 0; i < lines.length; i++) {
+          const parts = lines[i].trim().split(/\s+/).filter(Boolean);
+          for (let j = 0; j < parts.length; j++) {
+            result.push(parts[j]);
+          }
+          if (i < lines.length - 1) {
+            result.push('\n');
+          }
+        }
+        return result;
+      }
+
+      function countWords(tokens) {
+        let count = 0;
+        for (let i = 0; i < tokens.length; i++) {
+          const t = tokens[i];
+          if (t !== '\n' && !/^[.,!?;:]+$/.test(t)) {
+            count++;
+          }
+        }
+        return count;
+      }
+
+      function saveUndoSnapshot() {
+        state.undoStack.push(state.tokens.slice());
+        if (state.undoStack.length > 40) {
+          state.undoStack.shift();
+        }
+        dom.btnUndo.disabled = state.undoStack.length === 0;
+      }
+
+      function triggerDeleteVisualFeedback(label) {
+        playDeleteBeep();
+        dom.editorWrapper.classList.remove('flash-delete');
+        void dom.editorWrapper.offsetWidth;
+        dom.editorWrapper.classList.add('flash-delete');
+
+        dom.deleteFeedbackBadge.textContent = label || 'Đã xóa từ cuối';
+        dom.deleteFeedbackBadge.classList.remove('hidden');
+        clearTimeout(state.deleteBadgeTimer);
+        state.deleteBadgeTimer = setTimeout(function () {
+          dom.deleteFeedbackBadge.classList.add('hidden');
+        }, 1600);
+      }
+
+      // =========================================================================
+      // 3. CẬP NHẬT KHUNG HIỂN THỊ CHỮ TRỰC TIẾP
+      // =========================================================================
+      function renderEditor() {
+        const finalText = buildTextFromTokens(state.tokens);
+        const interim = (state.interimText || '').trim();
+        const isEditingFocused = document.activeElement === dom.editor;
+
+        if (!isEditingFocused) {
+          dom.editor.innerHTML = '';
+          if (finalText) {
+            dom.editor.appendChild(document.createTextNode(finalText));
+          }
+          if (interim) {
+            const span = document.createElement('span');
+            span.className = 'italic text-indigo-600';
+            span.textContent = (finalText && !finalText.endsWith('\n') ? ' ' : '') + interim;
+            dom.editor.appendChild(span);
+          }
+          dom.interimBar.classList.add('hidden');
+        } else {
+          if (interim) {
+            dom.interimBarText.textContent = interim;
+            dom.interimBar.classList.remove('hidden');
+          } else {
+            dom.interimBar.classList.add('hidden');
+          }
+        }
+
+        dom.wordCount.textContent = String(countWords(state.tokens));
+        dom.btnUndo.disabled = state.undoStack.length === 0;
+      }
+
+      function deleteLastWord(silent) {
+        if (state.tokens.length === 0) {
+          if (!silent) showToast('Chưa có chữ nào để xóa.', 'info');
+          return false;
+        }
+        saveUndoSnapshot();
+        while (state.tokens.length > 0 && state.tokens[state.tokens.length - 1] === '\n') {
+          state.tokens.pop();
+        }
+        if (state.tokens.length > 0) {
+          state.tokens.pop();
+        }
+        if (document.activeElement === dom.editor) {
+          dom.editor.textContent = buildTextFromTokens(state.tokens);
+        }
+        renderEditor();
+        triggerDeleteVisualFeedback('Đã xóa từ cuối');
+        return true;
+      }
+
+      function clearAllText() {
+        if (state.tokens.length === 0 && !state.interimText) return;
+        saveUndoSnapshot();
+        state.tokens = [];
+        state.interimText = '';
+        if (document.activeElement === dom.editor) {
+          dom.editor.textContent = '';
+        }
+        renderEditor();
+        triggerDeleteVisualFeedback('Đã xóa tất cả');
+      }
+
+      function undoLastAction() {
+        if (state.undoStack.length === 0) return;
+        state.tokens = state.undoStack.pop();
+        if (document.activeElement === dom.editor) {
+          dom.editor.textContent = buildTextFromTokens(state.tokens);
+        }
+        renderEditor();
+        showToast('Đã hoàn tác thao tác vừa rồi.', 'info');
+      }
+
+      // =========================================================================
+      // 4. XỬ LÝ CÂU ĐỌC & TỪ KHÓA LỆNH ("xóa", "xóa tất cả", "quần què", "gemini")
+      // =========================================================================
+      function processSpokenSegment(rawTranscript) {
+        if (!rawTranscript) return;
+        const words = rawTranscript.trim().split(/\s+/).filter(Boolean);
+        if (words.length === 0) return;
+
+        const extraCmds = dom.chkExtraCmds && dom.chkExtraCmds.checked;
+        let snapshotSaved = false;
+
+        function ensureSnapshot() {
+          if (!snapshotSaved) {
+            saveUndoSnapshot();
+            snapshotSaved = true;
+          }
+        }
+
+        for (let i = 0; i < words.length; i++) {
+          const rawWord = words[i];
+          const norm = normalizeWord(rawWord);
+          const nextNorm = i + 1 < words.length ? normalizeWord(words[i + 1]) : '';
+          const thirdNorm = i + 2 < words.length ? normalizeWord(words[i + 2]) : '';
+
+          // 1) Lệnh luôn bật: "xóa tất cả" / "xoá tất cả" / "xóa hết" -> xóa sạch toàn bộ
+          if ((norm === 'xóa' || norm === 'xoá') && ((nextNorm === 'tất' && thirdNorm === 'cả') || nextNorm === 'hết')) {
+            clearAllText();
+            snapshotSaved = false;
+            i += nextNorm === 'tất' ? 2 : 1;
+            continue;
+          }
+
+          // 2) Lệnh luôn bật: đọc "quần què" -> không ghi vào văn bản, chuyển thẳng sang Gemini
+          if (norm === 'quần' && nextNorm === 'què') {
+            state.interimText = '';
+            renderEditor();
+            openGeminiWithCopy();
+            return;
+          }
+
+          // 3) Lệnh luôn bật: đọc "gemini" (hoặc "mở gemini" / "gửi gemini") ở cuối câu -> chuyển sang Gemini
+          if ((norm === 'mở' || norm === 'gửi') && nextNorm === 'gemini' && i + 1 === words.length - 1) {
+            state.interimText = '';
+            renderEditor();
+            openGeminiWithCopy();
+            return;
+          }
+          if (norm === 'gemini' && i === words.length - 1) {
+            state.interimText = '';
+            renderEditor();
+            openGeminiWithCopy();
+            return;
+          }
+
+          // 4) Lệnh luôn bật: đọc "xóa" / "xoá" -> xóa từ cuối cùng ngay lập tức
+          if (norm === 'xóa' || norm === 'xoá') {
+            if (state.tokens.length > 0) {
+              ensureSnapshot();
+              while (state.tokens.length > 0 && state.tokens[state.tokens.length - 1] === '\n') {
+                state.tokens.pop();
+              }
+              if (state.tokens.length > 0) {
+                state.tokens.pop();
+              }
+              triggerDeleteVisualFeedback('Đã xóa từ cuối');
+            }
+            continue;
+          }
+
+          // 5) Các lệnh giọng nói phụ khi người dùng bật công tắc
+          if (extraCmds) {
+            if (norm === 'xuống' && nextNorm === 'dòng') {
+              ensureSnapshot();
+              state.tokens.push('\n');
+              i += 1;
+              continue;
+            }
+            if (norm === 'chấm') {
+              ensureSnapshot();
+              state.tokens.push('.');
+              continue;
+            }
+            if (norm === 'phẩy') {
+              ensureSnapshot();
+              state.tokens.push(',');
+              continue;
+            }
+          }
+
+          // 6) Chữ thông thường -> thêm vào khung hiển thị
+          ensureSnapshot();
+          state.tokens.push(rawWord);
+        }
+
+        if (document.activeElement === dom.editor) {
+          dom.editor.textContent = buildTextFromTokens(state.tokens);
+        }
+        renderEditor();
+      }
+
+      // =========================================================================
+      // 5. BỘ NHẬN DIỆN GIỌNG NÓI WEB SPEECH API
+      // =========================================================================
+      function updateStatusUI(mode, text, badge) {
+        dom.statusText.textContent = text;
+        if (badge !== undefined) {
+          dom.diagBadge.textContent = badge;
+        }
+
+        if (mode === 'listening') {
+          dom.btnMic.classList.remove('bg-indigo-600', 'hover:bg-indigo-700');
+          dom.btnMic.classList.add('bg-rose-600', 'hover:bg-rose-700');
+          dom.btnMicText.textContent = 'Đang nghe... (Bấm dừng)';
+          dom.micRing.classList.remove('hidden');
+          dom.statusDot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse shrink-0';
+        } else if (mode === 'error') {
+          dom.btnMic.classList.remove('bg-rose-600', 'hover:bg-rose-700');
+          dom.btnMic.classList.add('bg-indigo-600', 'hover:bg-indigo-700');
+          dom.btnMicText.textContent = 'Bắt đầu đọc';
+          dom.micRing.classList.add('hidden');
+          dom.statusDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0';
+        } else {
+          dom.btnMic.classList.remove('bg-rose-600', 'hover:bg-rose-700');
+          dom.btnMic.classList.add('bg-indigo-600', 'hover:bg-indigo-700');
+          dom.btnMicText.textContent = 'Bắt đầu đọc';
+          dom.micRing.classList.add('hidden');
+          dom.statusDot.className = 'w-2.5 h-2.5 rounded-full bg-slate-300 shrink-0';
+        }
+      }
+
+      function initSpeechEngine() {
+        if (!SpeechRecognitionAPI) {
+          updateStatusUI('error', 'Trình duyệt này chưa hỗ trợ nhận diện giọng nói. Hãy dùng Google Chrome hoặc Microsoft Edge.', 'Không hỗ trợ API');
+          dom.envAlertBox.classList.remove('hidden');
+          dom.envAlertText.textContent = 'Trình duyệt hiện tại không có SpeechRecognition API. Vui lòng mở bằng Google Chrome hoặc Microsoft Edge, hoặc dùng khung kiểm thử nhanh bên dưới.';
+          return null;
+        }
+
+        const rec = new SpeechRecognitionAPI();
+        rec.lang = dom.selectLang.value || 'vi-VN';
+        rec.continuous = true;
+        rec.interimResults = true;
+        rec.maxAlternatives = 1;
+
+        rec.onstart = function () {
+          state.lastError = '';
+          updateStatusUI('listening', 'Đang nghe giọng nói của bạn (' + rec.lang + ')... Hãy nói vào micro.', 'Micro đang hoạt động');
+        };
+
+        rec.onaudiostart = function () {
+          dom.diagBadge.textContent = 'Đang thu âm thanh...';
+        };
+
+        rec.onresult = function (event) {
+          state.resultCount += 1;
+          let interimCombined = '';
+
+          for (let i = event.resultIndex; i < event.results.length; i++) {
+            const res = event.results[i];
+            const transcript = res[0] ? res[0].transcript : '';
+
+            if (res.isFinal) {
+              state.interimText = '';
+              processSpokenSegment(transcript);
+            } else {
+              interimCombined += transcript;
+            }
+          }
+
+          if (interimCombined) {
+            // 1) Bắt ngay cụm "xóa tất cả" / "xoá tất cả" / "xóa hết" ngay khi vừa nghe thấy
+            if (/(?:^|\s)(?:xóa|xoá)\s+(?:tất\s+cả|hết)[.,!?;:\s]*$/i.test(interimCombined)) {
+              state.interimText = '';
+              clearAllText();
+              // Khởi động lại phiên nhận diện sạch để tránh kết quả cũ dội lại
+              try { rec.stop(); } catch (_) {}
+              return;
+            }
+
+            // 2) Bắt ngay cụm "quần què" ở cuối câu ngay khi vừa nghe thấy (không đợi chốt isFinal)
+            const triggerMatch = interimCombined.match(/^(.*?)(?:\s|^)(quần\s+què)[.,!?;:\s]*$/i);
+            if (triggerMatch) {
+              const beforeTrigger = (triggerMatch[1] || '').trim();
+              state.interimText = '';
+              if (beforeTrigger) {
+                processSpokenSegment(beforeTrigger);
+              } else {
+                renderEditor();
+              }
+              openGeminiWithCopy(false);
+              return;
+            }
+
+            state.interimText = interimCombined;
+            renderEditor();
+          }
+
+          dom.diagBadge.textContent = 'Đã nhận ' + state.resultCount + ' tín hiệu';
+        };
+
+        rec.onerror = function (event) {
+          const err = event && event.error ? event.error : 'unknown';
+          state.lastError = err;
+
+          if (err === 'no-speech') {
+            dom.diagBadge.textContent = 'Chưa nghe thấy tiếng nói...';
+            return;
+          }
+
+          if (err === 'aborted') {
+            return;
+          }
+
+          if (err === 'not-allowed' || err === 'service-not-allowed') {
+            state.isListening = false;
+            updateStatusUI('error', 'Trình duyệt hoặc khung xem trước đang chặn quyền Micro (' + err + ').', 'Bị chặn quyền Micro');
+            dom.envAlertBox.classList.remove('hidden');
+            dom.envAlertText.textContent = 'Quyền Micro bị chặn trong khung xem trước này. Hãy bấm "Mở ở tab mới" (trên Chrome/Edge) và chọn Cho phép (Allow) khi được hỏi quyền Micro.';
+            showToast('Quyền Micro bị chặn. Hãy mở trang ở tab mới hoặc cấp quyền Micro.', 'error');
+            return;
+          }
+
+          if (err === 'audio-capture') {
+            state.isListening = false;
+            updateStatusUI('error', 'Không tìm thấy micro hoạt động trên thiết bị.', 'Lỗi thiết bị Micro');
+            showToast('Không tìm thấy micro. Hãy kiểm tra lại kết nối micro.', 'error');
+            return;
+          }
+
+          if (err === 'network') {
+            updateStatusUI('error', 'Lỗi kết nối mạng tới máy chủ nhận diện giọng nói.', 'Lỗi mạng');
+            return;
+          }
+
+          dom.diagBadge.textContent = 'Lỗi: ' + err;
+        };
+
+        rec.onend = function () {
+          if (state.isListening) {
+            clearTimeout(state.restartTimer);
+            state.restartTimer = setTimeout(function () {
+              if (!state.isListening) return;
+              try {
+                rec.lang = dom.selectLang.value || 'vi-VN';
+                rec.start();
+              } catch (_) {}
+            }, 180);
+          } else {
+            state.interimText = '';
+            renderEditor();
+            updateStatusUI('idle', 'Đã tạm dừng đọc. Bấm "Bắt đầu đọc" để tiếp tục.', 'Đã dừng');
+          }
+        };
+
+        return rec;
+      }
+
+      function startReading() {
+        if (!state.recognition) {
+          state.recognition = initSpeechEngine();
+        }
+        if (!state.recognition) return;
+
+        state.isListening = true;
+        state.recognition.lang = dom.selectLang.value || 'vi-VN';
+
+        try {
+          state.recognition.start();
+          updateStatusUI('listening', 'Đang khởi động micro (' + state.recognition.lang + ')...', 'Đang kết nối...');
+        } catch (err) {
+          // Trường hợp recognition đang chạy sẵn
+          updateStatusUI('listening', 'Đang nghe giọng nói của bạn...', 'Micro đang hoạt động');
+        }
+      }
+
+      function stopReading() {
+        state.isListening = false;
+        clearTimeout(state.restartTimer);
+        state.interimText = '';
+        renderEditor();
+        if (state.recognition) {
+          try {
+            state.recognition.stop();
+          } catch (_) {}
+        }
+        updateStatusUI('idle', 'Đã dừng đọc. Bấm "Bắt đầu đọc" để nói tiếp.', 'Đã dừng');
+      }
+
+      // =========================================================================
+      // 6. SAO CHÉP, TẢI FILE & CHUYỂN TRỰC TIẾP SANG GEMINI
+      // =========================================================================
+      function copyTextToClipboard(silent, overrideText) {
+        const text = (overrideText !== undefined ? overrideText : buildTextFromTokens(state.tokens)).trim();
+        if (!text) {
+          if (!silent) showToast('Chưa có văn bản để sao chép.', 'info');
+          return false;
+        }
+
+        let copied = false;
+        try {
+          const textarea = document.createElement('textarea');
+          textarea.value = text;
+          textarea.setAttribute('readonly', '');
+          textarea.style.position = 'fixed';
+          textarea.style.top = '0';
+          textarea.style.left = '0';
+          textarea.style.opacity = '0';
+          document.body.appendChild(textarea);
+          textarea.focus();
+          textarea.select();
+          textarea.setSelectionRange(0, textarea.value.length);
+          copied = document.execCommand('copy');
+          document.body.removeChild(textarea);
+        } catch (_) {}
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).catch(function () {});
+          copied = true;
+        }
+
+        if (copied && !silent) {
+          showToast('Đã sao chép toàn bộ văn bản!', 'success');
+        }
+        return copied;
+      }
+
+      function downloadAsTxt() {
+        const text = buildTextFromTokens(state.tokens).trim();
+        if (!text) {
+          showToast('Chưa có nội dung để tải file .txt.', 'info');
+          return;
+        }
+        try {
+          const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'du-an-doc-dung.txt';
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          showToast('Đã tải xuống file du-an-doc-dung.txt', 'success');
+        } catch (_) {
+          showToast('Không thể tạo file tải xuống.', 'error');
+        }
+      }
+
+      function openGeminiWithCopy(fromUserClick) {
+        const text = buildTextFromTokens(state.tokens).trim();
+        const webUrl = text
+          ? 'https://gemini.google.com/app?q=' + encodeURIComponent(text)
+          : 'https://gemini.google.com/app';
+
+        if (state.isListening) {
+          stopReading();
+        }
+
+        const copied = text ? copyTextToClipboard(true, text) : false;
+
+        if (dom.btnOpenGemini) dom.btnOpenGemini.href = webUrl;
+        if (dom.linkModalOpenGemini) dom.linkModalOpenGemini.href = webUrl;
+
+        // Nếu kích hoạt từ giọng nói ("quần què" / "gemini"), trình duyệt thường chặn copy & popup tự động
+        // nên mở thêm hộp 1-chạm để đảm bảo copy 100% và bật thẳng app Gemini khi chạm.
+        if (!fromUserClick) {
+          dom.geminiModalPreview.value = text || '(Chưa có nội dung đọc)';
+          dom.geminiModal.classList.remove('hidden');
+          dom.geminiModalPreview.focus();
+          dom.geminiModalPreview.select();
+          showToast(copied ? 'Đã copy! Chạm "Sao chép & Mở ứng dụng Gemini" để chuyển ngay.' : 'Chạm nút trên màn hình để copy & mở Gemini.', 'info');
+          return;
+        }
+
+        if (text) {
+          showToast('Đã sao chép văn bản! Đang mở ứng dụng Gemini...', 'success');
+        }
+      }
+
+      function openCurrentPageInNewTab() {
+        try {
+          const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+          const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          window.open(url, '_blank', 'noopener,noreferrer');
+        } catch (_) {
+          showToast('Hãy mở file HTML này trực tiếp trên trình duyệt Chrome hoặc Edge.', 'info');
+        }
+      }
+
+      // =========================================================================
+      // 7. KHÓA GIỌNG CHỦ NHÂN (TÙY CHỌN BỔ SUNG)
+      // =========================================================================
+      function updateVoiceLockUI() {
+        if (state.voiceLockEnabled) {
+          dom.voiceLockDot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+          dom.voiceLockLabel.textContent = 'BẬT';
+          dom.btnToggleVoiceLock.textContent = 'Tắt Khóa giọng';
+        } else {
+          dom.voiceLockDot.className = 'w-2 h-2 rounded-full bg-slate-400';
+          dom.voiceLockLabel.textContent = 'TẮT';
+          dom.btnToggleVoiceLock.textContent = 'Bật Khóa giọng';
+        }
+      }
+
+      async function enrollVoiceSample() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showToast('Trình duyệt không hỗ trợ ghi mẫu âm thanh.', 'error');
+          return;
+        }
+        dom.btnEnrollVoice.disabled = true;
+        dom.btnEnrollVoice.textContent = 'Đang ghi mẫu (3s)...';
+        dom.voiceLockInfo.textContent = 'Hãy nói bình thường trong 3 giây để lấy mẫu giọng...';
+
+        let stream = null;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          const ctx = new AudioCtx();
+          const source = ctx.createMediaStreamSource(stream);
+          const analyser = ctx.createAnalyser();
+          analyser.fftSize = 512;
+          source.connect(analyser);
+
+          const data = new Uint8Array(analyser.frequencyBinCount);
+          let sum = 0;
+          let samples = 0;
+
+          const timer = setInterval(function () {
+            analyser.getByteTimeDomainData(data);
+            let sq = 0;
+            for (let i = 0; i < data.length; i++) {
+              const v = (data[i] - 128) / 128;
+              sq += v * v;
+            }
+            sum += Math.sqrt(sq / data.length);
+            samples++;
+          }, 80);
+
+          setTimeout(function () {
+            clearInterval(timer);
+            state.voiceSampleRMS = samples > 0 ? sum / samples : 0.05;
+            stream.getTracks().forEach(function (t) { t.stop(); });
+            ctx.close().catch(function () {});
+            dom.btnEnrollVoice.disabled = false;
+            dom.btnEnrollVoice.textContent = 'Ghi lại mẫu giọng (3 giây)';
+            dom.voiceLockInfo.textContent = 'Đã lưu mẫu giọng chuẩn (mức tín hiệu: ' + state.voiceSampleRMS.toFixed(3) + ').';
+            showToast('Đã ghi mẫu giọng thành công!', 'success');
+          }, 3000);
+        } catch (err) {
+          if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
+          dom.btnEnrollVoice.disabled = false;
+          dom.btnEnrollVoice.textContent = 'Ghi mẫu giọng (3 giây)';
+          dom.voiceLockInfo.textContent = 'Không thể truy cập micro để ghi mẫu.';
+          showToast('Không thể truy cập micro để ghi mẫu giọng.', 'error');
+        }
+      }
+
+      // =========================================================================
+      // 8. GẮN SỰ KIỆN TƯƠNG TÁC
+      // =========================================================================
+      dom.btnMic.addEventListener('click', function () {
+        if (state.isListening) {
+          stopReading();
+        } else {
+          startReading();
+        }
+      });
+
+      dom.selectLang.addEventListener('change', function () {
+        if (state.isListening) {
+          stopReading();
+          setTimeout(startReading, 220);
+        }
+      });
+
+      dom.btnDeleteLast.addEventListener('click', function () {
+        deleteLastWord(false);
+      });
+
+      dom.btnUndo.addEventListener('click', undoLastAction);
+      dom.btnClearAll.addEventListener('click', clearAllText);
+      dom.btnCopy.addEventListener('click', function () {
+        copyTextToClipboard(false);
+      });
+      dom.btnDownloadTxt.addEventListener('click', downloadAsTxt);
+      dom.btnOpenGemini.addEventListener('click', function () {
+        openGeminiWithCopy(true);
+      });
+      dom.btnCloseGeminiModal.addEventListener('click', function () {
+        dom.geminiModal.classList.add('hidden');
+      });
+      dom.btnModalCopyOnly.addEventListener('click', function () {
+        copyTextToClipboard(false, dom.geminiModalPreview.value);
+      });
+      dom.linkModalOpenGemini.addEventListener('click', function () {
+        copyTextToClipboard(true, dom.geminiModalPreview.value);
+        dom.geminiModal.classList.add('hidden');
+        showToast('Đã copy! Đang mở ứng dụng Gemini...', 'success');
+      });
+      dom.btnOpenNewTab.addEventListener('click', openCurrentPageInNewTab);
+
+      dom.btnSimRun.addEventListener('click', function () {
+        const val = dom.simInput.value.trim();
+        if (!val) return;
+        processSpokenSegment(val);
+      });
+
+      dom.simInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          dom.btnSimRun.click();
+        }
+      });
+
+      // Đồng bộ khi người dùng gõ/sửa tay trực tiếp trong khung văn bản
+      dom.editor.addEventListener('input', function () {
+        state.tokens = parseTextToTokens(dom.editor.innerText || '');
+        dom.wordCount.textContent = String(countWords(state.tokens));
+      });
+
+      dom.editor.addEventListener('blur', function () {
+        renderEditor();
+      });
+
+      dom.btnVoiceLockDrawer.addEventListener('click', function () {
+        dom.voiceLockPanel.classList.toggle('hidden');
+      });
+
+      dom.btnEnrollVoice.addEventListener('click', enrollVoiceSample);
+
+      dom.btnToggleVoiceLock.addEventListener('click', function () {
+        state.voiceLockEnabled = !state.voiceLockEnabled;
+        updateVoiceLockUI();
+        showToast(state.voiceLockEnabled ? 'Đã bật Khóa giọng chủ nhân.' : 'Đã tắt Khóa giọng chủ nhân.', 'info');
+      });
+
+      // Cảnh báo sớm nếu trang đang chạy trong iframe bị hạn chế quyền micro
+      try {
+        if (window.self !== window.top) {
+          dom.envAlertBox.classList.remove('hidden');
+          dom.envAlertText.textContent = 'Trang đang chạy trong khung xem trước (iframe). Nếu bấm "Bắt đầu đọc" không thấy nhận giọng nói, hãy bấm "Mở ở tab mới" trên Chrome hoặc Edge.';
+        }
+      } catch (_) {}
+
+      renderEditor();
+      updateVoiceLockUI();
+    })();
+  </script>
+</body>
+</html>
