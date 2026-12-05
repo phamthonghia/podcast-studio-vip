@@ -20,8 +20,6 @@ jobs:
         run: |
           SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/android-sdk}}"
           export ANDROID_HOME="$SDK_ROOT"
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          ls -la "$ANDROID_HOME" || true
 
           PLATFORM=$(ls -d "$ANDROID_HOME"/platforms/android-* 2>/dev/null | sort -V | tail -n 1 || true)
           BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* 2>/dev/null | sort -V | tail -n 1 || true)
@@ -35,8 +33,6 @@ jobs:
             BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* 2>/dev/null | sort -V | tail -n 1)
           fi
 
-          echo "PLATFORM=$PLATFORM"
-          echo "BUILD_TOOLS=$BUILD_TOOLS"
           test -n "$PLATFORM" && test -n "$BUILD_TOOLS"
 
       - name: Build signed debug APK with SDK tools
@@ -45,9 +41,12 @@ jobs:
           PLATFORM=$(ls -d "$SDK_ROOT"/platforms/android-* | sort -V | tail -n 1)
           BUILD_TOOLS=$(ls -d "$SDK_ROOT"/build-tools/* | sort -V | tail -n 1)
 
+          rm -rf build
           mkdir -p build/gen build/dex build/apk
 
           "$BUILD_TOOLS/aapt" package -f -m \
+            --min-sdk-version 21 \
+            --target-sdk-version 34 \
             -J build/gen \
             -M app/src/main/AndroidManifest.xml \
             -A app/src/main/assets \
@@ -60,10 +59,10 @@ jobs:
             $(find app/src/main/java build/gen -name "*.java")
 
           if [ -x "$BUILD_TOOLS/d8" ]; then
-            "$BUILD_TOOLS/d8" --output build/apk $(find build/dex -name "*.class")
+            "$BUILD_TOOLS/d8" --min-api 21 --output build/apk $(find build/dex -name "*.class")
             cp build/apk/classes.dex build/classes.dex
           else
-            "$BUILD_TOOLS/dx" --dex --output=build/classes.dex build/dex
+            "$BUILD_TOOLS/dx" --dex --min-sdk-version=21 --output=build/classes.dex build/dex
           fi
 
           cd build && zip -qj app-unsigned.apk classes.dex && cd ..
