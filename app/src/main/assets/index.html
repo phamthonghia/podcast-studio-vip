@@ -425,8 +425,24 @@ Hãy hít một hơi thật sâu, thả lỏng đôi vai, và để những bộ
       recorder.onstop = () => {
         const mime = recorder.mimeType || 'audio/webm', blob = new Blob(audioChunks, { type: mime }), url = URL.createObjectURL(blob);
         recCount++; const ext = mime.includes('mp4') ? 'm4a' : 'webm';
+        const fname = `podcast-vip-${recCount}.${ext}`;
         const item = document.createElement('div'); item.className = 'rec-item';
-        item.innerHTML = `<div class="rec-top"><strong>Bản thu #${recCount} (${recTimer.textContent})</strong><a class="dl-link" href="${url}" download="podcast-vip-${recCount}.${ext}">⬇ Tải về</a></div><audio controls src="${url}"></audio>`;
+        item.innerHTML = `<div class="rec-top"><strong>Bản thu #${recCount} (${recTimer.textContent})</strong><a class="dl-link" data-fname="${fname}" href="${url}" download="${fname}">⬇ Tải về</a></div><audio controls src="${url}"></audio>`;
+        const dlBtn = item.querySelector('a.dl-link');
+        if (dlBtn && window.AndroidDownloader && typeof window.AndroidDownloader.saveBase64 === 'function') {
+          dlBtn.addEventListener('click', ev => {
+            ev.preventDefault();
+            const reader = new FileReader();
+            reader.onload = () => {
+              const res = String(reader.result || '');
+              const idx = res.indexOf(',');
+              if (idx !== -1) {
+                window.AndroidDownloader.saveBase64(res.slice(idx + 1), fname);
+              }
+            };
+            reader.readAsDataURL(blob);
+          });
+        }
         if (recCount === 1) recList.innerHTML = '';
         recList.prepend(item); countText.textContent = `${recCount} bản ghi`;
       };
