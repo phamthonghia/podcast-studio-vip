@@ -65,7 +65,9 @@ public class MainActivity extends Activity {
     public class AndroidDownloader {
         @JavascriptInterface
         public void saveBase64(String base64Data, String fileName) {
-            runOnUiThread(() -> {
+            runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
                 try {
                     String cleanName = (fileName == null || fileName.trim().isEmpty())
                             ? "podcast-vip.mp3"
@@ -106,7 +108,8 @@ public class MainActivity extends Activity {
                 } catch (Exception e) {
                     Toast.makeText(MainActivity.this, "Lỗi lưu file: " + e.getMessage(), Toast.LENGTH_LONG).show();
                 }
-            });
+            }
+                });
         }
     }
 }
