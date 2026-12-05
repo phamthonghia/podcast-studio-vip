@@ -72,10 +72,18 @@
       background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.45);
       color: #fde68a; border-radius: 999px; padding: 3px 9px; font-size: 0.78rem;
     }
+    .live-prompter-box {
+      margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border);
+    }
+    .live-prompter-head {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+      font-size: 0.84rem; color: #cbd5e1; margin-bottom: 6px;
+    }
     .prompter {
       background: var(--card-2); border: 1px solid var(--border); border-radius: 10px;
-      padding: 14px; margin-top: 10px; max-height: 220px; overflow-y: auto; white-space: pre-wrap; font-size: 1.15rem; line-height: 1.75;
+      padding: 14px; margin-top: 8px; max-height: 220px; overflow-y: auto; white-space: pre-wrap; font-size: 1.15rem; line-height: 1.75;
     }
+    .live-prompter { max-height: 145px; font-size: 1.05rem; margin-top: 6px; }
     .rec-item {
       background: var(--card-2); border: 1px solid var(--border); border-radius: 10px;
       padding: 10px 12px; margin-top: 10px; display: flex; flex-direction: column; gap: 8px;
@@ -112,6 +120,20 @@
             <button id="btnRec" class="rec-btn">● Bắt đầu ghi âm</button>
             <button id="btnStop" class="stop-btn" disabled>■ Dừng & Xuất</button>
             <button id="btnMark" disabled>⚑ Đánh dấu mốc</button>
+          </div>
+          <div class="live-prompter-box">
+            <div class="live-prompter-head">
+              <span>📜 Nhắc chữ khi thu</span>
+              <div style="display:flex;gap:6px;align-items:center;">
+                <button id="btnAutoScroll" style="padding:5px 10px;font-size:0.8rem;">↕ Tự cuộn: Tắt</button>
+                <select id="scrollSpeed" style="width:auto;padding:5px 8px;font-size:0.8rem;">
+                  <option value="14">Chậm (14px/s)</option>
+                  <option value="24" selected>Vừa (24px/s)</option>
+                  <option value="38">Nhanh (38px/s)</option>
+                </select>
+              </div>
+            </div>
+            <div id="livePrompter" class="prompter live-prompter"></div>
           </div>
           <div class="btn-group">
             <button id="btnWarm" class="active">Giọng ấm: Bật</button>
@@ -200,6 +222,7 @@ Hãy hít một hơi thật sâu, thả lỏng đôi vai, và để những bộ
     const alertBox = $('alertBox'), micList = $('micList'), meterBar = $('meterBar'),
           levelText = $('levelText'), statusText = $('statusText'), recTimer = $('recTimer'),
           btnMic = $('btnMic'), btnRec = $('btnRec'), btnStop = $('btnStop'), btnMark = $('btnMark'),
+          btnAutoScroll = $('btnAutoScroll'), scrollSpeed = $('scrollSpeed'), livePrompter = $('livePrompter'),
           btnWarm = $('btnWarm'), btnGate = $('btnGate'), btnGain = $('btnGain'),
           voicePreset = $('voicePreset'), btnClarity = $('btnClarity'), btnDeess = $('btnDeess'),
           btnSpace = $('btnSpace'), btnDuck = $('btnDuck'), btnSat = $('btnSat'),
@@ -220,12 +243,40 @@ Hãy hít một hơi thật sâu, thả lỏng đôi vai, và để những bộ
         duckOn = true, satOn = true, bgmGainNode = null, bgmSynthStopper = null, bgmPlaying = false,
         customAudioBuffer = null, customBufferSrc = null, recorder = null, audioChunks = [],
         recording = false, recStartTime = 0, timerIv = null, recCount = 0,
-        promptFontSize = 18, ttsPlaying = false, availableVoices = [];
+        promptFontSize = 18, ttsPlaying = false, availableVoices = [],
+        autoScrollOn = false, scrollTimerId = null, scrollCarry = 0;
 
     const showAlert = msg => { alertBox.textContent = msg; alertBox.style.display = 'block'; };
     const hideAlert = () => { alertBox.style.display = 'none'; };
     const formatTime = sec => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
 
+    function setAutoScroll(enabled) {
+      autoScrollOn = !!enabled;
+      btnAutoScroll.textContent = `↕ Tự cuộn: ${autoScrollOn ? 'Bật' : 'Tắt'}`;
+      btnAutoScroll.classList.toggle('active', autoScrollOn);
+      clearInterval(scrollTimerId);
+      scrollTimerId = null;
+      scrollCarry = 0;
+      if (autoScrollOn) {
+        let lastTs = performance.now();
+        scrollTimerId = setInterval(() => {
+          const now = performance.now();
+          const dt = Math.min(0.2, (now - lastTs) / 1000);
+          lastTs = now;
+          const speed = parseFloat(scrollSpeed.value) || 24;
+          scrollCarry += speed * dt;
+          const stepPx = Math.floor(scrollCarry);
+          if (stepPx > 0) {
+            scrollCarry -= stepPx;
+            [livePrompter, prompter].forEach(box => {
+              if (box && box.scrollTop + box.clientHeight < box.scrollHeight - 2) {
+                box.scrollTop += stepPx;
+              }
+            });
+          }
+        }, 50);
+      }
+    }
     function makeTapeCurve(amount = 18) {
       const n = 256, curve = new Float32Array(n);
       for (let i = 0; i < n; i++) {
@@ -473,6 +524,7 @@ Hãy hít một hơi thật sâu, thả lỏng đôi vai, và để những bộ
         recList.prepend(item); countText.textContent = `${recCount} bản ghi`;
       };
       recorder.start(); recording = true; recStartTime = Date.now(); recTimer.textContent = '00:00';
+      if (!autoScrollOn) setAutoScroll(true);
       clearInterval(timerIv);
       timerIv = setInterval(() => { recTimer.textContent = formatTime(Math.floor((Date.now() - recStartTime) / 1000)); }, 500);
       updateUiState();
@@ -491,7 +543,9 @@ Hãy hít một hơi thật sâu, thả lỏng đôi vai, và để những bộ
     }
 
     function updateScriptMetrics() {
-      const txt = scriptBox.value || ''; prompter.textContent = txt;
+      const txt = scriptBox.value || '';
+      prompter.textContent = txt;
+      livePrompter.textContent = txt;
       const words = txt.trim() ? txt.trim().split(/\s+/).length : 0;
       wordInfo.textContent = `${words} từ · ~${Math.round((words / 130) * 60)} giây`;
     }
@@ -523,6 +577,8 @@ Hãy hít một hơi thật sâu, thả lỏng đôi vai, và để những bộ
 
     btnMic.addEventListener('click', enableMic); btnRec.addEventListener('click', startRecording);
     btnStop.addEventListener('click', stopRecording); btnMark.addEventListener('click', addMarker);
+    btnAutoScroll.addEventListener('click', () => setAutoScroll(!autoScrollOn));
+    scrollSpeed.addEventListener('change', () => { if (autoScrollOn) setAutoScroll(true); });
     btnWarm.addEventListener('click', () => { warmOn = !warmOn; btnWarm.textContent = `Giọng ấm: ${warmOn ? 'Bật' : 'Tắt'}`; btnWarm.classList.toggle('active', warmOn); updateEq(); });
     btnGate.addEventListener('click', () => { gateOn = !gateOn; btnGate.textContent = `Lọc ồn: ${gateOn ? 'Bật' : 'Tắt'}`; btnGate.classList.toggle('active', gateOn); });
     btnGain.addEventListener('click', () => { gainIdx = (gainIdx + 1) % GAIN_STEPS.length; btnGain.textContent = `Âm lượng thu: ${GAIN_LABELS[gainIdx]}`; if (gainNode && audioCtx) gainNode.gain.setTargetAtTime(GAIN_STEPS[gainIdx], audioCtx.currentTime, 0.02); });
