@@ -121,6 +121,7 @@
               <option value="story_intimate">Preset: Kể chuyện thủ thỉ</option>
               <option value="clear_host">Preset: Dẫn chuyện rõ nét</option>
             </select>
+            <button id="btnClarity" class="active">Làm rõ giọng: Bật</button>
             <button id="btnDeess" class="active">Giảm xì (De-ess): Bật</button>
             <button id="btnSpace">Không gian phòng: Tắt</button>
           </div>
@@ -155,6 +156,7 @@
             <div class="slider-line"><label for="sWarm">Độ ấm trầm</label><input id="sWarm" type="range" min="-4" max="8" step="0.5" value="3.5" /><span id="vWarm">+3.5dB</span></div>
             <div class="slider-line"><label for="sMid">Giảm chói thanh</label><input id="sMid" type="range" min="-6" max="4" step="0.5" value="-1.5" /><span id="vMid">-1.5dB</span></div>
             <div class="slider-line"><label for="sHigh">Độ mượt sáng</label><input id="sHigh" type="range" min="-6" max="4" step="0.5" value="-2.0" /><span id="vHigh">-2.0dB</span></div>
+            <div class="slider-line"><label for="sClarity">Độ rõ nét</label><input id="sClarity" type="range" min="-2" max="6" step="0.5" value="2.5" /><span id="vClarity">+2.5dB</span></div>
             <div class="slider-line"><label for="sSpace">Độ vang nhẹ</label><input id="sSpace" type="range" min="0" max="35" step="1" value="12" /><span id="vSpace">12%</span></div>
           </div>
         </div>
@@ -234,11 +236,15 @@ Hãy hít một hơi thật sâu, thả lỏng đôi vai, và để những bộ
       return audioCtx;
     }
 
+    let clarityOn = true;
     function updateEq() {
       const w = parseFloat(sWarm.value), m = parseFloat(sMid.value), h = parseFloat(sHigh.value), sp = parseInt(sSpace.value, 10) || 0;
+      const sClarityEl = $('sClarity'), vClarityEl = $('vClarity');
+      const cl = sClarityEl ? parseFloat(sClarityEl.value) : 2.5;
       vWarm.textContent = `${w >= 0 ? '+' : ''}${w.toFixed(1)}dB`;
       vMid.textContent = `${m >= 0 ? '+' : ''}${m.toFixed(1)}dB`;
       vHigh.textContent = `${h >= 0 ? '+' : ''}${h.toFixed(1)}dB`;
+      if (vClarityEl) vClarityEl.textContent = `${cl >= 0 ? '+' : ''}${cl.toFixed(1)}dB`;
       vSpace.textContent = `${sp}%`;
       if (!audioCtx || !hpNode) return;
       const t = audioCtx.currentTime;
@@ -249,7 +255,8 @@ Hãy hít một hơi thật sâu, thả lỏng đôi vai, và để những bộ
         hpNode.frequency.setTargetAtTime(85, t, 0.02); lowNode.gain.setTargetAtTime(w, t, 0.02);
         midNode.gain.setTargetAtTime(m, t, 0.02); highNode.gain.setTargetAtTime(h, t, 0.02);
       }
-      if (deessNode) deessNode.gain.setTargetAtTime(deessOn ? -4.5 : 0, t, 0.02);
+      if (clarityNode) clarityNode.gain.setTargetAtTime((warmOn && clarityOn) ? cl : 0, t, 0.02);
+      if (deessNode) deessNode.gain.setTargetAtTime(deessOn ? -5.0 : 0, t, 0.02);
       if (wetGainNode) wetGainNode.gain.setTargetAtTime(spaceOn ? (sp / 100) * 0.22 : 0, t, 0.03);
     }
 
@@ -396,14 +403,17 @@ Hãy hít một hơi thật sâu, thả lỏng đôi vai, và để những bộ
         lowNode = ctx.createBiquadFilter(); lowNode.type = 'lowshelf'; lowNode.frequency.value = 175;
         midNode = ctx.createBiquadFilter(); midNode.type = 'peaking'; midNode.frequency.value = 2600; midNode.Q.value = 1.4;
         highNode = ctx.createBiquadFilter(); highNode.type = 'highshelf'; highNode.frequency.value = 6500;
-        deessNode = ctx.createBiquadFilter(); deessNode.type = 'peaking'; deessNode.frequency.value = 6200; deessNode.Q.value = 2.8;
-        compNode = ctx.createDynamicsCompressor(); compNode.threshold.value = -20; compNode.knee.value = 18; compNode.ratio.value = 3; compNode.attack.value = 0.01; compNode.release.value = 0.2;
-        delayNode = ctx.createDelay(0.2); delayNode.delayTime.value = 0.028;
+        clarityNode = ctx.createBiquadFilter(); clarityNode.type = 'peaking'; clarityNode.frequency.value = 3200; clarityNode.Q.value = 1.1; clarityNode.gain.value = 2.5;
+        deessNode = ctx.createBiquadFilter(); deessNode.type = 'peaking'; deessNode.frequency.value = 6200; deessNode.Q.value = 2.8; deessNode.gain.value = -5.0;
+        compNode = ctx.createDynamicsCompressor(); compNode.threshold.value = -22; compNode.knee.value = 20; compNode.ratio.value = 3.5; compNode.attack.value = 0.008; compNode.release.value = 0.22;
+        limiterNode = ctx.createDynamicsCompressor(); limiterNode.threshold.value = -3.0; limiterNode.knee.value = 2.0; limiterNode.ratio.value = 12; limiterNode.attack.value = 0.002; limiterNode.release.value = 0.08;
+        delayNode = ctx.createDelay(0.2); delayNode.delayTime.value = 0.026;
         wetGainNode = ctx.createGain(); wetGainNode.gain.value = 0;
         analyser = ctx.createAnalyser(); analyser.fftSize = 256;
         src.connect(gainNode); gainNode.connect(hpNode); hpNode.connect(lowNode); lowNode.connect(midNode);
-        midNode.connect(highNode); highNode.connect(deessNode); deessNode.connect(compNode);
-        compNode.connect(analyser); compNode.connect(destNode); compNode.connect(delayNode);
+        midNode.connect(clarityNode); clarityNode.connect(highNode); highNode.connect(deessNode);
+        deessNode.connect(compNode); compNode.connect(limiterNode);
+        limiterNode.connect(analyser); limiterNode.connect(destNode); limiterNode.connect(delayNode);
         delayNode.connect(wetGainNode); wetGainNode.connect(destNode);
         updateEq(); startMeter();
         btnMic.classList.add('active'); btnMic.textContent = '🎤 Micro đã bật'; updateUiState();
@@ -503,7 +513,9 @@ Hãy hít một hơi thật sâu, thả lỏng đôi vai, và để những bộ
     voicePreset.addEventListener('change', () => applyVoicePreset(voicePreset.value));
     btnDeess.addEventListener('click', () => { deessOn = !deessOn; btnDeess.textContent = `Giảm xì (De-ess): ${deessOn ? 'Bật' : 'Tắt'}`; btnDeess.classList.toggle('active', deessOn); updateEq(); });
     btnSpace.addEventListener('click', () => { spaceOn = !spaceOn; btnSpace.textContent = `Không gian phòng: ${spaceOn ? 'Bật' : 'Tắt'}`; btnSpace.classList.toggle('active', spaceOn); updateEq(); });
-    [sWarm, sMid, sHigh, sSpace].forEach(el => el.addEventListener('input', updateEq));
+    const btnClarityEl = $('btnClarity');
+    if (btnClarityEl) btnClarityEl.addEventListener('click', () => { clarityOn = !clarityOn; btnClarityEl.textContent = `Làm rõ giọng: ${clarityOn ? 'Bật' : 'Tắt'}`; btnClarityEl.classList.toggle('active', clarityOn); updateEq(); });
+    [sWarm, sMid, $('sClarity'), sHigh, sSpace].filter(Boolean).forEach(el => el.addEventListener('input', updateEq));
     $('btnEqReset').addEventListener('click', () => applyVoicePreset(voicePreset.value));
     btnBgmToggle.addEventListener('click', toggleBgm);
     bgmPreset.addEventListener('change', () => { if (bgmPlaying) { if (bgmPreset.value === 'none') { stopSynthBgm(); setBgmUi(false); } else startSynthBgm(bgmPreset.value); } });
