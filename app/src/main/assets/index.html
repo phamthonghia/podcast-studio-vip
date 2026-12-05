@@ -143,8 +143,7 @@
           <div class="btn-group">
             <button id="btnWarm" class="active">Giọng ấm: Bật</button>
             <button id="btnGate" class="active">Lọc ồn: Bật</button>
-            <button id="btnSmartNr" class="active">Lọc ồn thông minh: Bật</button>
-            <button id="btnGain">Âm lượng thu: 100%</button>
+<button id="btnGain">Âm lượng thu: 100%</button>
           </div>
           <div class="btn-group">
             <select id="voicePreset" style="width:auto;">
@@ -246,7 +245,7 @@ Hãy hít một hơi thật sâu, thả lỏng đôi vai, và để những bộ
         delayNode = null, wetGainNode = null, destNode = null;
 
     const GAIN_STEPS = [1.0, 0.8, 0.6, 0.4, 0.2], GAIN_LABELS = ['100%', '80%', '60%', '40%', '20%'];
-    let smartNrOn = true, gainIdx = 0, warmOn = true, gateOn = true, clarityOn = true, deessOn = true, spaceOn = false,
+    let gainIdx = 0, warmOn = true, gateOn = true, clarityOn = true, deessOn = true, spaceOn = false,
         duckOn = true, satOn = true, glowOn = true, bgmGainNode = null, bgmSynthStopper = null, bgmPlaying = false,
         customAudioBuffer = null, customBufferSrc = null, recorder = null, audioChunks = [],
         recording = false, recStartTime = 0, timerIv = null, recCount = 0,
@@ -261,7 +260,7 @@ Hãy hít một hơi thật sâu, thả lỏng đôi vai, và để những bộ
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
           script: scriptBox.value || '', promptFontSize, scrollSpeed: scrollSpeed.value,
-          glowOn, smartNrOn, warmOn, gateOn, clarityOn, deessOn, spaceOn, duckOn, satOn, gainIdx,
+          glowOn, warmOn, gateOn, clarityOn, deessOn, spaceOn, duckOn, satOn, gainIdx,
           voicePreset: voicePreset.value, bgmVol: sBgmVol.value,
           eq: { warm: sWarm.value, mid: sMid.value, clarity: sClarity.value, high: sHigh.value, space: sSpace.value }
         }));
@@ -276,8 +275,7 @@ Hãy hít một hơi thật sâu, thả lỏng đôi vai, và để những bộ
         if (typeof st.promptFontSize === 'number') promptFontSize = Math.max(16, Math.min(40, st.promptFontSize));
         if (st.scrollSpeed) scrollSpeed.value = st.scrollSpeed;
         if (typeof st.glowOn === 'boolean') glowOn = st.glowOn;
-        if (typeof st.smartNrOn === 'boolean') smartNrOn = st.smartNrOn;
-        if (typeof st.warmOn === 'boolean') warmOn = st.warmOn;
+if (typeof st.warmOn === 'boolean') warmOn = st.warmOn;
         if (typeof st.gateOn === 'boolean') gateOn = st.gateOn;
         if (typeof st.clarityOn === 'boolean') clarityOn = st.clarityOn;
         if (typeof st.deessOn === 'boolean') deessOn = st.deessOn;
@@ -486,14 +484,7 @@ Hãy hít một hơi thật sâu, thả lỏng đôi vai, và để những bộ
         analyser.getByteTimeDomainData(data);
         let peak = 0;
         for (let i = 0; i < data.length; i++) { const v = Math.abs((data[i] - 128) / 128); if (v > peak) peak = v; }
-        const useSmartNr = Boolean(gateOn && smartNrOn);
-        const threshold = useSmartNr ? 0.038 : 0.025;
-        const gated = gateOn && peak < threshold ? 0 : peak;
-        if (gainNode && audioCtx) {
-          const baseGain = GAIN_STEPS[gainIdx] || 1;
-          const targetGain = (useSmartNr && peak < threshold) ? baseGain * 0.15 : baseGain;
-          gainNode.gain.setTargetAtTime(targetGain, audioCtx.currentTime, 0.05);
-        }
+        const gated = gateOn && peak < 0.025 ? 0 : peak;
         const pct = Math.min(100, Math.round(gated * 150));
         meterBar.style.width = `${pct}%`; levelText.textContent = `Tín hiệu: ${pct}%`;
         if (bgmPlaying && bgmGainNode && audioCtx) {
