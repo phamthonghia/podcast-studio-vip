@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Podcast Studio VIP</title>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --panel: #131824;
+      --panel-2: #1a2132;
+      --text: #eef2ff;
+      --muted: #94a3b8;
+      --accent: #7c5cff;
+      --accent-2: #22d3ee;
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --border: rgba(255, 255, 255, 0.09);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(circle at top, #181f33, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 14px;
+    }
+    .app { max-width: 920px; margin: 0 auto; display: grid; gap: 14px; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+    }
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .title {
+      font-size: 1.2rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .badge {
+      font-size: 0.72rem;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(124, 92, 255, 0.2);
+      color: #c4b5fd;
+      border: 1px solid rgba(124, 92, 255, 0.4);
+    }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button, select, input[type="file"] {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+    button.primary { background: linear-gradient(135deg, var(--accent), #5b3df5); border: none; font-weight: 600; }
+    button.ok { background: rgba(16, 185, 129, 0.18); border-color: rgba(16, 185, 129, 0.45); color: #6ee7b7; font-weight: 600; }
+    button.danger { background: rgba(239, 68, 68, 0.18); border-color: rgba(239, 68, 68, 0.45); color: #fca5a5; font-weight: 600; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .meter-wrap { margin-top: 10px; display: grid; gap: 6px; }
+    .meter-bar { height: 12px; background: #090c12; border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
+    .meter-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--ok), var(--accent-2), var(--warn), var(--danger)); transition: width 70ms linear; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 12px; }
+    .control { display: grid; gap: 5px; margin-bottom: 10px; }
+    .control label { font-size: 0.85rem; color: var(--muted); display: flex; justify-content: space-between; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); }
+    textarea {
+      width: 100%;
+      min-height: 150px;
+      background: #0c1018;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      font-size: 1rem;
+      line-height: 1.6;
+      resize: vertical;
+    }
+    .prompter {
+      background: #090c12;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      max-height: 200px;
+      overflow-y: auto;
+      line-height: 1.75;
+      white-space: pre-wrap;
+      color: #dbeafe;
+    }
+    .status { font-size: 0.86rem; color: var(--muted); margin-top: 8px; }
+    .status.err { color: #fca5a5; }
+    .status.ok { color: #6ee7b7; }
+    audio { width: 100%; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="card">
+      <div class="header">
+        <div class="title">🎙️ Podcast Studio VIP <span class="badge">Voice + BGM + TTS</span></div>
+        <div class="btn-row">
+          <button id="btnMic" class="primary">Bật Micro</button>
+          <button id="btnRec" class="ok" disabled>Bắt đầu ghi âm</button>
+          <button id="btnStop" class="danger" disabled>Dừng ghi âm</button>
+          <button id="btnDownload" disabled>Tải bản thu</button>
+        </div>
+      </div>
+      <div class="meter-wrap">
+        <div class="control" style="margin-bottom:2px;">
+          <label><span>Tín hiệu Mic vào</span><span id="levelText">0%</span></label>
+        </div>
+        <div class="meter-bar"><div id="levelBar" class="meter-fill"></div></div>
+      </div>
+      <div id="statusMsg" class="status">Sẵn sàng. Bấm "Bật Micro" để cấp quyền thu âm.</div>
+      <audio id="player" controls></audio>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h3 style="margin:0 0 10px 0;">🎚️ Xử lý giọng nói & EQ</h3>
+        <div class="control">
+          <label><span>Preset giọng</span></label>
+          <select id="presetSelect">
+            <option value="warm">Phát thanh ấm áp</option>
+            <option value="story">Kể chuyện thủ thỉ</option>
+            <option value="clear">Dẫn chuyện rõ nét</option>
+          </select>
+        </div>
+        <div class="control">
+          <label><span>Độ ấm trầm (175Hz)</span><span id="warmVal">+4 dB</span></label>
+          <input id="warmGain" type="range" min="-6" max="10" value="4" />
+        </div>
+        <div class="control">
+          <label><span>Giảm xì / chói (De-esser ~6kHz)</span><span id="deessVal">-4 dB</span></label>
+          <input id="deessGain" type="range" min="-12" max="4" value="-4" />
+        </div>
+        <div class="control">
+          <label><span>Không gian phòng nhẹ</span><span id="roomVal">14%</span></label>
+          <input id="roomMix" type="range" min="0" max="45" value="14" />
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin:0 0 10px 0;">🎵 Nhạc nền & Trộn chung (BGM Mixer)</h3>
+        <div class="control">
+          <label><span>Nhạc nền mẫu</span></label>
+          <select id="bgmPreset">
+            <option value="none">Không dùng nhạc nền mẫu</option>
+            <option value="lofi">Lo-fi ấm nhẹ</option>
+            <option value="ambient">Không gian êm dịu</option>
+          </select>
+        </div>
+        <div class="control">
+          <label><span>Hoặc tải file MP3 / WAV từ máy</span></label>
+          <input id="bgmFile" type="file" accept="audio/*" />
+        </div>
+        <div class="control">
+          <label><span>Âm lượng nhạc nền</span><span id="bgmVolVal">22%</span></label>
+          <input id="bgmVol" type="range" min="0" max="80" value="22" />
+        </div>
+        <div class="btn-row">
+          <button id="btnBgmToggle">Phát / Tắt nhạc nền</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin:0 0 10px 0;">📜 Máy nhắc chữ & Đọc thử tự nhiên (TTS)</h3>
+      <textarea id="scriptBox">Chào mừng bạn đến với Podcast Studio VIP.
+Hôm nay chúng ta cùng chia sẻ những câu chuyện chậm rãi, ấm áp và rõ ràng.
+Hãy hít thở nhẹ, giữ nhịp đều và tận hưởng từng khoảnh khắc.</textarea>
+      <div class="btn-row" style="margin-top:10px;">
+        <select id="voiceSelect"></select>
+        <button id="btnSpeak">Đọc thử kịch bản</button>
+        <button id="btnStopSpeak">Dừng đọc</button>
+        <button id="btnScrollToggle">Tự cuộn: Bật</button>
+      </div>
+      <div id="prompterView" class="prompter" style="margin-top:10px;"></div>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      audioCtx: null, micStream: null, micSource: null, analyser: null,
+      warmFilter: null, deessFilter: null, delayNode: null, roomGain: null,
+      mixDest: null, mediaRecorder: null, chunks: [], recordedBlob: null,
+      bgmAudio: new Audio(), bgmSource: null, bgmGain: null,
+      autoScroll: true, rafId: null
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const setStatus = (msg, type = "") => {
+      const el = $("statusMsg");
+      el.textContent = msg;
+      el.className = "status " + type;
+    };
+
+    function ensureAudioContext() {
+      if (!state.audioCtx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        state.audioCtx = new AudioCtx();
+        state.mixDest = state.audioCtx.createMediaStreamDestination();
+        state.bgmAudio.loop = true;
+        state.bgmSource = state.audioCtx.createMediaElementSource(state.bgmAudio);
+        state.bgmGain = state.audioCtx.createGain();
+        state.bgmGain.gain.value = Number($("bgmVol").value) / 100;
+        state.bgmSource.connect(state.bgmGain);
+        state.bgmGain.connect(state.audioCtx.destination);
+        state.bgmGain.connect(state.mixDest);
+      }
+      if (state.audioCtx.state === "suspended") state.audioCtx.resume();
+    }
+
+    function applyVoiceControls() {
+      if (!state.audioCtx || !state.warmFilter || !state.deessFilter || !state.roomGain) return;
+      state.warmFilter.gain.value = Number($("warmGain").value);
+      state.deessFilter.gain.value = Number($("deessGain").value);
+      state.roomGain.gain.value = Number($("roomMix").value) / 100;
+      $("warmVal").textContent = (state.warmFilter.gain.value >= 0 ? "+" : "") + state.warmFilter.gain.value + " dB";
+      $("deessVal").textContent = (state.deessFilter.gain.value >= 0 ? "+" : "") + state.deessFilter.gain.value + " dB";
+      $("roomVal").textContent = $("roomMix").value + "%";
+    }
+
+    $("presetSelect").addEventListener("change", () => {
+      const p = $("presetSelect").value;
+      if (p === "warm") { $("warmGain").value = 5; $("deessGain").value = -5; $("roomMix").value = 16; }
+      if (p === "story") { $("warmGain").value = 6; $("deessGain").value = -6; $("roomMix").value = 22; }
+      if (p === "clear") { $("warmGain").value = 2; $("deessGain").value = -3; $("roomMix").value = 8; }
+      applyVoiceControls();
+    });
+
+    ["warmGain", "deessGain", "roomMix"].forEach((id) => $(id).addEventListener("input", applyVoiceControls));
+
+    $("btnMic").addEventListener("click", async () => {
+      try {
+        ensureAudioContext();
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+        });
+        state.micStream = stream;
+        state.micSource = state.audioCtx.createMediaStreamSource(stream);
+
+        state.warmFilter = state.audioCtx.createBiquadFilter();
+        state.warmFilter.type = "peaking";
+        state.warmFilter.frequency.value = 175;
+        state.warmFilter.Q.value = 1.2;
+
+        state.deessFilter = state.audioCtx.createBiquadFilter();
+        state.deessFilter.type = "peaking";
+        state.deessFilter.frequency.value = 6000;
+        state.deessFilter.Q.value = 2.5;
+
+        state.delayNode = state.audioCtx.createDelay(0.2);
+        state.delayNode.delayTime.value = 0.028;
+        state.roomGain = state.audioCtx.createGain();
+
+        state.analyser = state.audioCtx.createAnalyser();
+        state.analyser.fftSize = 256;
+
+        state.micSource.connect(state.warmFilter);
+        state.warmFilter.connect(state.deessFilter);
+        state.deessFilter.connect(state.analyser);
+        state.deessFilter.connect(state.mixDest);
+        state.deessFilter.connect(state.delayNode);
+        state.delayNode.connect(state.roomGain);
+        state.roomGain.connect(state.mixDest);
+
+        applyVoiceControls();
+        $("btnRec").disabled = false;
+        setStatus("Micro đã bật. Sẵn sàng ghi âm.", "ok");
+        startMeter();
+      } catch (err) {
+        setStatus("Không bật được micro: " + err.message, "err");
+      }
+    });
+
+    function startMeter() {
+      if (!state.analyser) return;
+      const data = new Uint8Array(state.analyser.frequencyBinCount);
+      const tick = () => {
+        state.analyser.getByteTimeDomainData(data);
+        let peak = 0;
+        for (let i = 0; i < data.length; i++) {
+          const v = Math.abs(data[i] - 128) / 128;
+          if (v > peak) peak = v;
+        }
+        const pct = Math.min(100, Math.round(peak * 140));
+        $("levelBar").style.width = pct + "%";
+        $("levelText").textContent = pct + "%";
+        state.rafId = requestAnimationFrame(tick);
+      };
+      cancelAnimationFrame(state.rafId);
+      tick();
+    }
+
+    $("btnRec").addEventListener("click", () => {
+      try {
+        ensureAudioContext();
+        state.chunks = [];
+        state.recordedBlob = null;
+        const targetStream = state.mixDest ? state.mixDest.stream : state.micStream;
+        state.mediaRecorder = new MediaRecorder(targetStream);
+        state.mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) state.chunks.push(e.data); };
+        state.mediaRecorder.onstop = () => {
+          state.recordedBlob = new Blob(state.chunks, { type: state.mediaRecorder.mimeType || "audio/webm" });
+          $("player").src = URL.createObjectURL(state.recordedBlob);
+          $("btnDownload").disabled = false;
+          setStatus("Đã dừng ghi âm. Bạn có thể nghe thử hoặc tải bản thu.", "ok");
+        };
+        state.mediaRecorder.start();
+        $("btnRec").disabled = true;
+        $("btnStop").disabled = false;
+        setStatus("Đang ghi âm (giọng đã lọc + nhạc nền nếu bật)...", "ok");
+      } catch (err) {
+        setStatus("Lỗi bắt đầu ghi âm: " + err.message, "err");
+      }
+    });
+
+    $("btnStop").addEventListener("click", () => {
+      if (state.mediaRecorder && state.mediaRecorder.state !== "inactive") state.mediaRecorder.stop();
+      $("btnRec").disabled = false;
+      $("btnStop").disabled = true;
+    });
+
+    $("btnDownload").addEventListener("click", () => {
+      if (!state.recordedBlob) return;
+      const ext = state.recordedBlob.type.includes("mp4") ? "m4a" : "webm";
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(state.recordedBlob);
+      a.download = "podcast-studio-vip." + ext;
+      a.click();
+    });
+
+    function createToneDataUrl(freq1, freq2) {
+      const sampleRate = 22050, duration = 4, numSamples = sampleRate * duration;
+      const buffer = new ArrayBuffer(44 + numSamples * 2);
+      const view = new DataView(buffer);
+      const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+      writeStr(0, "RIFF"); view.setUint32(4, 36 + numSamples * 2, true); writeStr(8, "WAVE");
+      writeStr(12, "fmt "); view.setUint32(16, 16, true); view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true); view.setUint32(24, sampleRate, true); view.setUint32(28, sampleRate * 2, true);
+      view.setUint16(32, 2, true); view.setUint16(34, 16, true); writeStr(36, "data");
+      view.setUint32(40, numSamples * 2, true);
+      for (let i = 0; i < numSamples; i++) {
+        const t = i / sampleRate;
+        const env = 0.5 + 0.5 * Math.sin(2 * Math.PI * 0.25 * t);
+        const val = (Math.sin(2 * Math.PI * freq1 * t) * 0.12 + Math.sin(2 * Math.PI * freq2 * t) * 0.08) * env;
+        view.setInt16(44 + i * 2, Math.max(-1, Math.min(1, val)) * 0x7fff, true);
+      }
+      return URL.createObjectURL(new Blob([buffer], { type: "audio/wav" }));
+    }
+
+    $("bgmPreset").addEventListener("change", () => {
+      const v = $("bgmPreset").value;
+      if (v === "none") { state.bgmAudio.pause(); state.bgmAudio.removeAttribute("src"); return; }
+      state.bgmAudio.src = v === "lofi" ? createToneDataUrl(196, 293.66) : createToneDataUrl(146.83, 220);
+    });
+
+    $("bgmFile").addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (file) state.bgmAudio.src = URL.createObjectURL(file);
+    });
+
+    $("bgmVol").addEventListener("input", () => {
+      $("bgmVolVal").textContent = $("bgmVol").value + "%";
+      if (state.bgmGain) state.bgmGain.gain.value = Number($("bgmVol").value) / 100;
+    });
+
+    $("btnBgmToggle").addEventListener("click", () => {
+      ensureAudioContext();
+      if (!state.bgmAudio.src && $("bgmPreset").value === "none") {
+        $("bgmPreset").value = "lofi";
+        state.bgmAudio.src = createToneDataUrl(196, 293.66);
+      }
+      if (state.bgmAudio.paused) state.bgmAudio.play().catch((err) => setStatus("Không phát được nhạc nền: " + err.message, "err"));
+      else state.bgmAudio.pause();
+    });
+
+    function loadVoices() {
+      if (!("speechSynthesis" in window)) return;
+      const voices = speechSynthesis.getVoices();
+      const sel = $("voiceSelect");
+      sel.innerHTML = "";
+      voices.forEach((v, idx) => {
+        const opt = document.createElement("option");
+        opt.value = idx;
+        const isVi = v.lang && v.lang.toLowerCase().startsWith("vi");
+        opt.textContent = (isVi ? "★ " : "") + v.name + " (" + v.lang + ")";
+        if (isVi && !sel.value) opt.selected = true;
+        sel.appendChild(opt);
+      });
+    }
+    loadVoices();
+    if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = loadVoices;
+
+    const syncPrompter = () => { $("prompterView").textContent = $("scriptBox").value; };
+    $("scriptBox").addEventListener("input", syncPrompter);
+    syncPrompter();
+
+    $("btnSpeak").addEventListener("click", () => {
+      if (!("speechSynthesis" in window)) return;
+      speechSynthesis.cancel();
+      const lines = $("scriptBox").value.split(/\n+/).map((s) => s.trim()).filter(Boolean);
+      const voices = speechSynthesis.getVoices();
+      const chosen = voices[Number($("voiceSelect").value)] || null;
+      lines.forEach((line, idx) => {
+        const u = new SpeechSynthesisUtterance(line);
+        if (chosen) u.voice = chosen;
+        u.rate = 0.94;
+        u.pitch = 0.98;
+        u.onstart = () => {
+          if (state.autoScroll) $("prompterView").scrollTop = (idx / Math.max(1, lines.length)) * $("prompterView").scrollHeight;
+        };
+        speechSynthesis.speak(u);
+      });
+    });
+
+    $("btnStopSpeak").addEventListener("click", () => { if ("speechSynthesis" in window) speechSynthesis.cancel(); });
+    $("btnScrollToggle").addEventListener("click", () => {
+      state.autoScroll = !state.autoScroll;
+      $("btnScrollToggle").textContent = "Tự cuộn: " + (state.autoScroll ? "Bật" : "Tắt");
+    });
+  </script>
+</body>
+</html>
