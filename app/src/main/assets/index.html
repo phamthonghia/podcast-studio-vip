@@ -157,7 +157,7 @@
           </div>
           <div class="btn-group">
             <button id="btnDuck" class="active">Tự hạ nhạc khi nói: Bật</button>
-            <button id="btnSat" class="active">Độ dày băng từ: Bật</button>
+            <button id="btnSat">Độ dày băng từ: Tắt</button>
           </div>
           <div id="markerBox" class="markers"></div>
         </div>
@@ -187,9 +187,9 @@
         <div class="card">
           <h2><span>Chỉnh chất giọng VIP (EQ)</span><button id="btnEqReset" style="padding:4px 9px;font-size:0.78rem;">Mặc định</button></h2>
           <div class="eq-box">
-            <div class="slider-line"><label for="sWarm">Độ ấm trầm</label><input id="sWarm" type="range" min="-4" max="8" step="0.5" value="3.5" /><span id="vWarm">+3.5dB</span></div>
+            <div class="slider-line"><label for="sWarm">Độ ấm trầm</label><input id="sWarm" type="range" min="-4" max="8" step="0.5" value="1.5" /><span id="vWarm">+1.5dB</span></div>
             <div class="slider-line"><label for="sMid">Giảm chói thanh</label><input id="sMid" type="range" min="-6" max="4" step="0.5" value="-1.5" /><span id="vMid">-1.5dB</span></div>
-            <div class="slider-line"><label for="sClarity">Độ rõ nét (3.2kHz)</label><input id="sClarity" type="range" min="-2" max="6" step="0.5" value="2.5" /><span id="vClarity">+2.5dB</span></div>
+            <div class="slider-line"><label for="sClarity">Độ rõ nét (3.2kHz)</label><input id="sClarity" type="range" min="-2" max="6" step="0.5" value="1.0" /><span id="vClarity">+1.0dB</span></div>
             <div class="slider-line"><label for="sHigh">Độ mượt sáng</label><input id="sHigh" type="range" min="-6" max="4" step="0.5" value="-2.0" /><span id="vHigh">-2.0dB</span></div>
             <div class="slider-line"><label for="sSpace">Độ vang nhẹ</label><input id="sSpace" type="range" min="0" max="35" step="1" value="12" /><span id="vSpace">12%</span></div>
           </div>
@@ -246,7 +246,7 @@ Hãy hít một hơi thật sâu, thả lỏng đôi vai, và để những bộ
 
     const GAIN_STEPS = [1.0, 0.8, 0.6, 0.4, 0.2], GAIN_LABELS = ['100%', '80%', '60%', '40%', '20%'];
     let gainIdx = 0, warmOn = true, gateOn = true, clarityOn = true, deessOn = true, spaceOn = false,
-        duckOn = true, satOn = true, glowOn = true, bgmGainNode = null, bgmSynthStopper = null, bgmPlaying = false,
+        duckOn = true, satOn = false, glowOn = true, bgmGainNode = null, bgmSynthStopper = null, bgmPlaying = false,
         customAudioBuffer = null, customBufferSrc = null, recorder = null, audioChunks = [],
         recording = false, recStartTime = 0, timerIv = null, recCount = 0,
         promptFontSize = 24, ttsPlaying = false, availableVoices = [],
@@ -381,7 +381,7 @@ if (typeof st.warmOn === 'boolean') warmOn = st.warmOn;
     function applyVoicePreset(preset) {
       if (preset === 'story_intimate') { sWarm.value = '5.0'; sMid.value = '-2.5'; sClarity.value = '2.0'; sHigh.value = '-3.0'; sSpace.value = '14'; deessOn = true; clarityOn = true; }
       else if (preset === 'clear_host') { sWarm.value = '2.0'; sMid.value = '1.0'; sClarity.value = '3.5'; sHigh.value = '-0.5'; sSpace.value = '8'; deessOn = true; clarityOn = true; }
-      else { sWarm.value = '3.5'; sMid.value = '-1.5'; sClarity.value = '2.5'; sHigh.value = '-2.0'; sSpace.value = '12'; deessOn = true; clarityOn = true; }
+      else { sWarm.value = '1.5'; sMid.value = '-1.5'; sClarity.value = '1.0'; sHigh.value = '-2.0'; sSpace.value = '12'; deessOn = true; clarityOn = true; }
       syncToggleButtons(); updateEq(); saveState();
     }
 
@@ -510,7 +510,7 @@ if (typeof st.warmOn === 'boolean') warmOn = st.warmOn;
         hpNode = ctx.createBiquadFilter(); hpNode.type = 'highpass'; hpNode.frequency.value = 85;
         lowNode = ctx.createBiquadFilter(); lowNode.type = 'lowshelf'; lowNode.frequency.value = 175;
         midNode = ctx.createBiquadFilter(); midNode.type = 'peaking'; midNode.frequency.value = 2600; midNode.Q.value = 1.4;
-        clarityNode = ctx.createBiquadFilter(); clarityNode.type = 'peaking'; clarityNode.frequency.value = 3200; clarityNode.Q.value = 1.1; clarityNode.gain.value = 2.5;
+        clarityNode = ctx.createBiquadFilter(); clarityNode.type = 'peaking'; clarityNode.frequency.value = 3200; clarityNode.Q.value = 1.1; clarityNode.gain.value = 1.0;
         highNode = ctx.createBiquadFilter(); highNode.type = 'highshelf'; highNode.frequency.value = 6500;
         deessNode = ctx.createBiquadFilter(); deessNode.type = 'peaking'; deessNode.frequency.value = 6200; deessNode.Q.value = 2.8; deessNode.gain.value = -5.0;
         satNode = ctx.createWaveShaper(); satNode.curve = makeTapeCurve(18);
