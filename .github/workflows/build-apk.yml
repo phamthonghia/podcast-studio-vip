@@ -49,6 +49,7 @@ jobs:
             --target-sdk-version 34 \
             -J build/gen \
             -M app/src/main/AndroidManifest.xml \
+            -S app/src/main/res \
             -A app/src/main/assets \
             -I "$PLATFORM/android.jar" \
             -F build/app-unsigned.apk
