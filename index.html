@@ -424,10 +424,10 @@ Hãy hít một hơi thật sâu, thả lỏng đôi vai, và để những bộ
       recorder.ondataavailable = e => { if (e.data && e.data.size > 0) audioChunks.push(e.data); };
       recorder.onstop = () => {
         const mime = recorder.mimeType || 'audio/webm', blob = new Blob(audioChunks, { type: mime }), url = URL.createObjectURL(blob);
-        recCount++; const ext = mime.includes('mp4') ? 'm4a' : 'webm';
-        const fname = `podcast-vip-${recCount}.${ext}`;
+        recCount++;
+        const fname = `podcast-vip-${recCount}.mp3`;
         const item = document.createElement('div'); item.className = 'rec-item';
-        item.innerHTML = `<div class="rec-top"><strong>Bản thu #${recCount} (${recTimer.textContent})</strong><a class="dl-link" data-fname="${fname}" href="${url}" download="${fname}">⬇ Tải về</a></div><audio controls src="${url}"></audio>`;
+        item.innerHTML = `<div class="rec-top"><strong>Bản thu #${recCount} (${recTimer.textContent})</strong><a class="dl-link" data-fname="${fname}" href="${url}" download="${fname}">⬇ Tải .mp3</a></div><audio controls src="${url}"></audio>`;
         const dlBtn = item.querySelector('a.dl-link');
         if (dlBtn && window.AndroidDownloader && typeof window.AndroidDownloader.saveBase64 === 'function') {
           dlBtn.addEventListener('click', ev => {
