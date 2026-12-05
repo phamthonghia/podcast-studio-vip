@@ -12,7 +12,7 @@
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
 
     <application
-        android:label="Podcast Studio VIP"
+        android:label="Ako Podcast"
         android:allowBackup="true"
         android:usesCleartextTraffic="true">
         <activity
